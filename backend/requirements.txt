@@ -1,0 +1,9 @@
+# KRISHIVEDA Backend Dependencies (Planned for Phase 2+)
+# Do not install paid services. Verify wheel compatibility in a Python 3.11/3.12 venv.
+#
+# fastapi
+# uvicorn[standard]
+# pydantic
+# scikit-learn
+# tensorflow
+# supabase
