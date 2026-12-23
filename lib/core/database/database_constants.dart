@@ -4,7 +4,7 @@ abstract final class DatabaseConstants {
   static const String databaseName = 'krishiveda.db';
 
   /// Current schema version. Increment with a matching migration step.
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
 }
 
 /// Canonical SQLite table names matching future Supabase PostgreSQL tables.

@@ -21,9 +21,10 @@ class SqliteUserRepository extends SqliteBaseRepository
     List<UserRole>? initialRoles,
   }) async {
     user.validate();
-    final List<UserRole> rolesToAssign = (initialRoles == null || initialRoles.isEmpty)
-        ? <UserRole>[user.primaryRole]
-        : initialRoles.toSet().toList();
+    final List<UserRole> rolesToAssign =
+        (initialRoles == null || initialRoles.isEmpty)
+            ? <UserRole>[user.primaryRole]
+            : initialRoles.toSet().toList();
 
     final Map<String, Object?> userMap = user.toMap();
 
@@ -120,15 +121,81 @@ class SqliteUserRepository extends SqliteBaseRepository
     bool isPrimary = false,
     String? badgeLabel,
   }) async {
-    final UserRoleAssignment assignment = UserRoleAssignment(
-      userId: userId,
-      role: role,
-      isPrimary: isPrimary,
-      badgeLabel: badgeLabel,
-      ownerId: userId,
+    late UserRoleAssignment result;
+    await databaseService.runInTransaction((Transaction txn) async {
+      result = await _upsertRoleInTxn(
+        txn: txn,
+        userId: userId,
+        role: role,
+        isPrimary: isPrimary,
+        badgeLabel: badgeLabel,
+      );
+    });
+    return result;
+  }
+
+  Future<UserRoleAssignment> _upsertRoleInTxn({
+    required Transaction txn,
+    required String userId,
+    required UserRole role,
+    required bool isPrimary,
+    String? badgeLabel,
+  }) async {
+    final List<Map<String, Object?>> existing = await txn.query(
+      DbTables.userRoles,
+      where: 'user_id = ? AND role_id = ?',
+      whereArgs: <Object?>[userId, role.id],
+      limit: 1,
     );
-    await insertWithSync(table: DbTables.userRoles, entity: assignment);
-    return assignment;
+
+    if (existing.isEmpty) {
+      final UserRoleAssignment assignment = UserRoleAssignment(
+        userId: userId,
+        role: role,
+        isPrimary: isPrimary,
+        badgeLabel: badgeLabel,
+        ownerId: userId,
+      );
+      assignment.validate();
+      final Map<String, Object?> map = assignment.toMap();
+      await txn.insert(DbTables.userRoles, map);
+      await enqueueSyncInTxn(
+        txn: txn,
+        ownerId: userId,
+        entityType: DbTables.userRoles,
+        entityId: assignment.id,
+        operationType: SyncOperationType.create,
+        payload: map,
+      );
+      return assignment;
+    }
+
+    final UserRoleAssignment current =
+        UserRoleAssignment.fromMap(existing.first);
+    final UserRoleAssignment reactivated = current.copyWith(
+      badgeLabel: badgeLabel ?? current.badgeLabel,
+      isPrimary: isPrimary,
+      isDeleted: false,
+      version: current.version + 1,
+      updatedAt: DateTime.now().toUtc(),
+      syncStatus: SyncStatus.pending,
+    );
+    final Map<String, Object?> map = reactivated.toMap();
+    await txn.update(
+      DbTables.userRoles,
+      map,
+      where: '${DbColumns.id} = ? AND ${DbColumns.ownerId} = ?',
+      whereArgs: <Object?>[reactivated.id, userId],
+    );
+    await enqueueSyncInTxn(
+      txn: txn,
+      ownerId: userId,
+      entityType: DbTables.userRoles,
+      entityId: reactivated.id,
+      operationType: SyncOperationType.update,
+      payload: map,
+    );
+    return reactivated;
   }
 
   @override
@@ -144,35 +211,121 @@ class SqliteUserRepository extends SqliteBaseRepository
   }
 
   @override
-  Future<void> removeRole(String userId, UserRole role) async {
-    await databaseService.runInTransaction((Transaction txn) async {
-      final List<Map<String, Object?>> existing = await txn.query(
-        DbTables.userRoles,
-        where: 'user_id = ? AND role_id = ? AND ${DbColumns.isDeleted} = 0',
-        whereArgs: <Object?>[userId, role.id],
+  Future<List<UserRoleAssignment>> replaceRoles(
+    String userId,
+    List<UserRole> roles, {
+    UserRole? primaryRole,
+  }) async {
+    final List<UserRole> uniqueRoles = roles.toSet().toList();
+    if (uniqueRoles.isEmpty) {
+      throw const ValidationException(
+        'At least one role must be selected.',
+        field: 'roles',
       );
-      if (existing.isEmpty) {
-        return;
-      }
-      final String roleRecordId = existing.first[DbColumns.id]! as String;
-      await txn.update(
+    }
+
+    final UserRole resolvedPrimary = (primaryRole != null &&
+            uniqueRoles.contains(primaryRole))
+        ? primaryRole
+        : uniqueRoles.first;
+
+    await databaseService.runInTransaction((Transaction txn) async {
+      final List<Map<String, Object?>> activeRows = await txn.query(
         DbTables.userRoles,
+        where: 'user_id = ? AND ${DbColumns.ownerId} = ? AND ${DbColumns.isDeleted} = 0',
+        whereArgs: <Object?>[userId, userId],
+      );
+
+      for (final Map<String, Object?> row in activeRows) {
+        final UserRole existingRole = UserRole.fromId(row['role_id'] as String?);
+        if (!uniqueRoles.contains(existingRole)) {
+          final String rowId = row[DbColumns.id]! as String;
+          await txn.update(
+            DbTables.userRoles,
+            <String, Object?>{
+              DbColumns.isDeleted: 1,
+              'is_primary': 0,
+              DbColumns.updatedAt: ModelCodec.toUtcIso(DateTime.now()),
+              DbColumns.syncStatus: SyncStatus.pending.value,
+            },
+            where: '${DbColumns.id} = ? AND ${DbColumns.ownerId} = ?',
+            whereArgs: <Object?>[rowId, userId],
+          );
+          await enqueueSyncInTxn(
+            txn: txn,
+            ownerId: userId,
+            entityType: DbTables.userRoles,
+            entityId: rowId,
+            operationType: SyncOperationType.delete,
+          );
+        }
+      }
+
+      for (final UserRole role in uniqueRoles) {
+        await _upsertRoleInTxn(
+          txn: txn,
+          userId: userId,
+          role: role,
+          isPrimary: role == resolvedPrimary,
+        );
+      }
+
+      await txn.update(
+        DbTables.users,
         <String, Object?>{
-          DbColumns.isDeleted: 1,
+          'primary_role': resolvedPrimary.id,
+          'role_onboarding_completed': 1,
           DbColumns.updatedAt: ModelCodec.toUtcIso(DateTime.now()),
           DbColumns.syncStatus: SyncStatus.pending.value,
         },
         where: '${DbColumns.id} = ? AND ${DbColumns.ownerId} = ?',
-        whereArgs: <Object?>[roleRecordId, userId],
-      );
-      await enqueueSyncInTxn(
-        txn: txn,
-        ownerId: userId,
-        entityType: DbTables.userRoles,
-        entityId: roleRecordId,
-        operationType: SyncOperationType.delete,
+        whereArgs: <Object?>[userId, userId],
       );
     });
+
+    return getRolesForUser(userId);
+  }
+
+  @override
+  Future<void> setPrimaryRole(String userId, UserRole role) async {
+    final List<UserRoleAssignment> current = await getRolesForUser(userId);
+    final List<UserRole> roles =
+        current.map((UserRoleAssignment r) => r.role).toList();
+    if (!roles.contains(role)) {
+      throw ValidationException(
+        'Cannot activate unassigned role ${role.displayName}.',
+        field: 'role',
+      );
+    }
+    await replaceRoles(userId, roles, primaryRole: role);
+  }
+
+  @override
+  Future<void> removeRole(String userId, UserRole role) async {
+    final List<UserRoleAssignment> active = await getRolesForUser(userId);
+    if (active.length <= 1 &&
+        active.any((UserRoleAssignment r) => r.role == role)) {
+      throw const ValidationException(
+        'At least one active role is required.',
+        field: 'role',
+      );
+    }
+
+    final List<UserRole> remaining = active
+        .where((UserRoleAssignment r) => r.role != role)
+        .map((UserRoleAssignment r) => r.role)
+        .toList();
+    if (remaining.length == active.length) {
+      return;
+    }
+
+    final UserRole nextPrimary = active
+        .firstWhere(
+          (UserRoleAssignment r) => r.role != role,
+          orElse: () => active.first,
+        )
+        .role;
+    await replaceRoles(userId, remaining, primaryRole: nextPrimary);
   }
 
   @override
@@ -188,6 +341,9 @@ class SqliteUserRepository extends SqliteBaseRepository
       id: existing.id,
       userId: profile.userId,
       experienceYears: profile.experienceYears,
+      primaryCrops: profile.primaryCrops,
+      approxLandArea: profile.approxLandArea,
+      landAreaUnit: profile.landAreaUnit,
       primaryFarmingType: profile.primaryFarmingType,
       district: profile.district,
       state: profile.state,

@@ -12,6 +12,7 @@ abstract final class AppLocalizationsConfig {
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
     Locale('hi'),
+    Locale('mr'),
   ];
 
   /// Standard Flutter localization delegates required by [MaterialApp].

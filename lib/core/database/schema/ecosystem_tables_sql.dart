@@ -293,6 +293,8 @@ abstract final class EcosystemTablesSql {
       user_id TEXT NOT NULL UNIQUE,
       preferred_locale TEXT NOT NULL DEFAULT 'en',
       theme_mode TEXT NOT NULL DEFAULT 'system',
+      active_role_id TEXT,
+      notifications_enabled INTEGER NOT NULL DEFAULT 1,
       voice_alerts_enabled INTEGER NOT NULL DEFAULT 1,
       offline_mode_only INTEGER NOT NULL DEFAULT 0,
       $_syncColumns,

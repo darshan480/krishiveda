@@ -19,6 +19,9 @@
 | **Frontend & Mobile** | Flutter & Dart (Android) | Single installable APK (`com.krishiveda.app`) |
 | **Local Database** | SQLite (`sqflite ^2.4.8`, `path ^1.9.1`, `path_provider ^2.1.6`) | Offline-first persistence for Digital Farm Profile and sync queue |
 | **Identifiers** | `uuid ^4.7.0` | Offline-safe RFC 4122 v4 primary keys |
+| **Authentication** | Supabase Auth (`supabase_flutter ^2.18.6`) | Free-tier email/password auth via `--dart-define` |
+| **Secure Storage** | `flutter_secure_storage ^11.2.0` | Non-password offline session metadata persistence |
+| **Media / Photos** | `image_picker ^1.2.4` | Local profile photo selection into app-controlled storage |
 | **Database Testing** | `sqflite_common_ffi ^2.4.8` (with Windows `winsqlite3` hook) | Automated unit & persistence tests without GitHub download dependency |
 | **Cloud Database** | Supabase PostgreSQL (Free Tier) | Multi-user sync, marketplace listings, community |
 | **Backend API** | Python + FastAPI | Multi-agent coordination, ML API, external free data aggregation |

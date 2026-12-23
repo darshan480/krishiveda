@@ -48,7 +48,9 @@
 - `lib/data/`:
   - `models/`: Shared `SyncableEntity` base, `UserRole`, user/farm/crop/finance/task/agent/sync models, and supporting contracts (46 SQLite tables defined).
   - `repositories/`: `BaseRepository`, `repository_contracts.dart`, `SqliteBaseRepository`, and SQLite implementations for Users, Farms, Plots, Crops, Finance, Tasks, AgentActivity, and SyncQueue.
-- `lib/features/`: Feature-sliced modules (starting with `launch/` in Phase 1).
+- `lib/features/`: Feature-sliced modules:
+  - `launch/`: Initial branded launch fallback.
+  - `auth/`: Phase 3A authentication foundation (`domain/`, `data/`, `presentation/`, screens, and `AuthenticationGuard`).
 - `lib/shared/widgets/`: Reusable UI components (`AppBrandMark`, future robot companion widgets).
 
 ## 3. Multi-Agent Architecture

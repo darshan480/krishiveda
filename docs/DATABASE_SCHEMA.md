@@ -1,8 +1,8 @@
-# KRISHIVEDA — SQLite Database Schema (v1)
+# KRISHIVEDA — SQLite Database Schema (v2)
 
 ## 1. Architecture Overview
 
-- **Engine:** SQLite via `sqflite` (`krishiveda.db`, schema version `1`)
+- **Engine:** SQLite via `sqflite` (`krishiveda.db`, schema version `2`, non-destructive v1 → v2 migration in [DatabaseMigrator](file:///d:/KRISHIVEDA/lib/core/database/migrations/database_migrator.dart))
 - **Foreign Keys:** Enforced on every open/configure (`PRAGMA foreign_keys = ON`)
 - **Identifiers:** UUID v4 (`TEXT PRIMARY KEY`) for offline-safe creation and future Supabase PostgreSQL alignment
 - **Timestamps:** UTC ISO-8601 strings (`created_at`, `updated_at`, `last_synced_at`)

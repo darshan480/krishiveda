@@ -25,8 +25,14 @@ abstract final class CoreTablesSql {
       full_name TEXT NOT NULL,
       phone TEXT,
       email TEXT,
+      photo_path TEXT,
+      state TEXT,
+      district TEXT,
+      village_or_city TEXT,
       preferred_language TEXT NOT NULL DEFAULT 'en',
       primary_role TEXT NOT NULL DEFAULT 'farmer',
+      profile_completed INTEGER NOT NULL DEFAULT 0,
+      role_onboarding_completed INTEGER NOT NULL DEFAULT 0,
       is_active INTEGER NOT NULL DEFAULT 1,
       $_syncColumns
     )
@@ -37,6 +43,7 @@ abstract final class CoreTablesSql {
       user_id TEXT NOT NULL,
       role_id TEXT NOT NULL,
       badge_label TEXT,
+      verification_status TEXT NOT NULL DEFAULT 'unverified',
       is_primary INTEGER NOT NULL DEFAULT 0,
       assigned_at TEXT NOT NULL,
       $_syncColumns,
@@ -49,6 +56,9 @@ abstract final class CoreTablesSql {
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL UNIQUE,
       experience_years INTEGER,
+      primary_crops TEXT,
+      approx_land_area REAL,
+      land_area_unit TEXT DEFAULT 'acre',
       primary_farming_type TEXT,
       district TEXT,
       state TEXT,
@@ -61,8 +71,10 @@ abstract final class CoreTablesSql {
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL UNIQUE,
       skills_summary TEXT,
+      experience_years INTEGER,
       daily_wage_paise INTEGER,
       is_available INTEGER NOT NULL DEFAULT 1,
+      preferred_location TEXT,
       service_radius_km REAL,
       $_syncColumns,
       FOREIGN KEY (user_id) REFERENCES ${DbTables.users}(id) ON DELETE CASCADE
@@ -75,6 +87,8 @@ abstract final class CoreTablesSql {
       business_name TEXT,
       buyer_category TEXT,
       preferred_commodities TEXT,
+      preferred_location TEXT,
+      approx_purchase_qty TEXT,
       accepts_agri_waste INTEGER NOT NULL DEFAULT 0,
       $_syncColumns,
       FOREIGN KEY (user_id) REFERENCES ${DbTables.users}(id) ON DELETE CASCADE
@@ -87,6 +101,7 @@ abstract final class CoreTablesSql {
       store_name TEXT,
       license_number TEXT,
       supply_categories TEXT,
+      service_locations TEXT,
       $_syncColumns,
       FOREIGN KEY (user_id) REFERENCES ${DbTables.users}(id) ON DELETE CASCADE
     )
@@ -96,6 +111,7 @@ abstract final class CoreTablesSql {
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL UNIQUE,
       fleet_summary TEXT,
+      is_available INTEGER NOT NULL DEFAULT 1,
       service_area TEXT,
       $_syncColumns,
       FOREIGN KEY (user_id) REFERENCES ${DbTables.users}(id) ON DELETE CASCADE
@@ -107,6 +123,8 @@ abstract final class CoreTablesSql {
       user_id TEXT NOT NULL UNIQUE,
       facility_name TEXT,
       total_capacity_tons REAL,
+      supported_commodities TEXT,
+      facility_location TEXT,
       temperature_range_c TEXT,
       $_syncColumns,
       FOREIGN KEY (user_id) REFERENCES ${DbTables.users}(id) ON DELETE CASCADE
@@ -118,6 +136,7 @@ abstract final class CoreTablesSql {
       user_id TEXT NOT NULL UNIQUE,
       specialization TEXT,
       qualification TEXT,
+      experience_years INTEGER,
       languages_spoken TEXT,
       $_syncColumns,
       FOREIGN KEY (user_id) REFERENCES ${DbTables.users}(id) ON DELETE CASCADE

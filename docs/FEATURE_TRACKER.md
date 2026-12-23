@@ -4,8 +4,8 @@ All 28 features from the complete project roadmap are tracked below. Only Phase 
 
 | # | Feature | Target Priority | Offline Capability | Status |
 | :-: | :--- | :--- | :--- | :--- |
-| 1 | Multi-role registration and login | Phase 2–3 | Partial (cached session) | Role Models & SQLite Schema Ready (Auth in Phase 3) |
-| 2 | Role-based profiles and badges | Phase 2 | Yes | Backend Models & Repo Implemented (UI in Phase 3) |
+| 1 | Multi-role registration and login | Phase 3A | Partial (offline session restore only) | Auth Foundation Implemented (Needs Supabase Env Keys for Live Auth) |
+| 2 | Role-based profiles and badges | Phase 3B | Yes | Implemented (7 Roles, Forms, Badges, Offline Sync Queue) |
 | 3 | Digital Farm Profile | Phase 2 | Yes (SQLite primary) | Schema, Models & Repos Implemented (UI in Phase 3) |
 | 4 | Multiple farm and plot management | Phase 2 | Yes | Schema, Models & Repos Implemented |
 | 5 | My Crop Management | Phase 3 | Yes | Crop/Disease/Treatment Schema, Models & Repo Ready |
@@ -27,7 +27,7 @@ All 28 features from the complete project roadmap are tracked below. Only Phase 
 | 21 | Sustainability Impact Dashboard | Phase 4 | Yes | Planned |
 | 22 | Smart Notification Center | Phase 3 | Yes (local notifications) | Planned |
 | 23 | Farm Worker Hiring and Management | Phase 3 | Partial | Planned |
-| 24 | Multilingual Support | Phase 2+ | Yes (bundled ARB/localizations) | Scaffolding Ready |
+| 24 | Multilingual Support | Phase 3B+ | Yes (bundled ARB/localizations) | En/Hi/Mr Preference Persistence Ready (Full Translations Later) |
 | 25 | Animated AI Robot Companion | Phase 3 | Yes | Planned |
 | 26 | Personalized Prediction Engine | Phase 3 | Yes (lightweight ML + math) | Planned |
 | 27 | Proactive Voice Notifications | Phase 4 | Yes (Android TTS) | Planned |

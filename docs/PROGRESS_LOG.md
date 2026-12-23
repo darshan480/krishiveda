@@ -37,3 +37,38 @@
 
 ### Next Recommended Phase
 - **Phase 3:** Authentication & multi-role onboarding UI (Farmer, Farm Worker, Buyer), Digital Farm Profile & Crop Management screens, and initial offline AI/notification workflows.
+
+---
+
+## Phase 3A: Authentication Foundation (2026-12-23)
+
+### Implemented Authentication Architecture
+- Added compatible stable dependencies: `supabase_flutter ^2.18.6` and `flutter_secure_storage ^11.2.0`.
+- Added environment-based `SupabaseConfig` (`SUPABASE_URL`, `SUPABASE_ANON_KEY` / `SUPABASE_PUBLISHABLE_KEY`) via `--dart-define` with zero hardcoded secrets and no service-role keys.
+- Created modular auth layer under `lib/features/auth/`: `AuthStatus`, `AuthUser`, `AuthSession`, `AuthState`, `AuthService`, `SupabaseAuthService`, `SessionManager`, `SecureStorageSessionManager`, `AuthRepository`, `AuthController`, and `AuthenticationGuard`.
+- Integrated `UserPreferences` model and `SqliteUserPreferencesRepository` with existing Phase 2 SQLite `user_preferences` table (no destructive schema changes).
+- Built responsive light/dark auth screens: `SplashScreen`, `WelcomeScreen`, `LoginScreen`, `RegisterScreen` (optional phone, no SMS OTP), `ForgotPasswordScreen`, `EmailVerificationScreen`, and `AuthenticatedPlaceholderScreen`.
+- Wired authentication-aware navigation (`Splash → Welcome/Login/Register/Forgot/Verify → Guarded /home`).
+- Preserved all 11 Phase 1–2 tests and added 8 new Phase 3A tests (19/19 passing using mocked `AuthService` + real SQLite FFI where appropriate).
+- Created `docs/AUTHENTICATION_DESIGN.md` and `docs/SUPABASE_SETUP.md`.
+- Resolved Windows cross-drive Kotlin incremental compile error (`C:` Pub cache vs `D:` project) by adding `kotlin.incremental=false` to `android/gradle.properties`.
+- Verified live Android launch via `flutter run -d emulator-5554`: SQLite initialized (`krishiveda.db (v1)`) and honest unconfigured Supabase notice logged cleanly.
+
+### Next Recommended Phase
+- **Phase 3B:** Configure live Supabase project keys for end-to-end online verification, then implement multi-role selection/onboarding and Digital Farm Profile management screens.
+
+---
+
+## Phase 3B: Multi-Role User Profiles (2026-12-23)
+
+### Implemented Multi-Role & Profile Architecture
+- Upgraded SQLite schema from v1 to v2 via idempotent, non-destructive `ALTER TABLE` migrations (`DatabaseMigrator._migrateV1ToV2`), adding common profile fields (`photo_path`, `state`, `district`, `village_or_city`, `profile_completed`, `role_onboarding_completed`), `user_roles.verification_status` (`unverified` default), role-specific fields across all 7 role tables, and `user_preferences.active_role_id` / `notifications_enabled`.
+- Implemented all 7 role-specific models (`FarmerProfile`, `WorkerProfile`, `BuyerProfile`, `SellerProfile`, `EquipmentProviderProfile`, `ColdStorageProviderProfile`, `ExpertProfile`) and `SqliteRoleProfileRepository`.
+- Added `LocalProfilePhotoStorage` (`image_picker ^1.2.4`) storing photos inside application-controlled `<appDocuments>/profile_photos/`.
+- Built `ProfileController` and full UI suite: `RoleSelectionScreen`, `ProfileSetupScreen`, `EditProfileScreen`, `MyProfileScreen`, `ManageRolesScreen`, `SettingsScreen`, `RoleProfileFormScreen`, and `AuthenticatedLandingScreen`.
+- Wired onboarding flow (`Auth → RoleSelection → ProfileSetup → AuthenticatedLanding`), returning-user onboarding bypass, and live `ThemeMode`/`Locale` preference binding (`en`, `hi`, `mr` preview; `light`, `dark`, `system`).
+- Added Phase 3B automated tests (22/22 total tests passing) and created `docs/ROLE_MANAGEMENT.md`.
+- **Phase 3 Status:** Partially complete pending live Supabase `--dart-define` end-to-end online auth verification.
+
+### Next Recommended Phase
+- **Phase 4:** Digital Farm Profile & Plot Management UI, Crop Management, Daily Task Manager, and Role-Specific Dashboards.
