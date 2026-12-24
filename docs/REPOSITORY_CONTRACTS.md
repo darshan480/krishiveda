@@ -22,3 +22,20 @@ All repository interfaces live in [repository_contracts.dart](file:///d:/KRISHIV
 1. **Ownership Isolation:** Every scoped read, search, update, and soft-delete filters on `owner_id = ? AND is_deleted = 0`.
 2. **Atomic Sync Queueing:** `insertWithSync`, `updateWithSync`, and `softDeleteWithSync` execute both the entity mutation and `sync_queue_items` insertion inside one SQLite transaction.
 3. **Parameterized Queries:** All SQL statements use positional `?` bindings via `sqflite`.
+
+
+---
+
+## Phase 5 Repository Additions
+
+- `SoilAndWaterRepository` / `SqliteSoilAndWaterRepository` (`lib/data/repositories/sqlite_soil_water_repository.dart`): Scoped CRUD for `SoilProfile`, `WaterSource`, and `IrrigationProfile` with parent farm ownership verification and atomic sync queue writes.
+- `CropRepository` / `SqliteCropRepository`: Extended with `addGrowthRecord`, `listGrowthRecordsForCrop`, `addHarvestRecord`, `listHarvestsForCrop`, and `listHarvestsByOwner`.
+- `SqlitePlotRepository`: Enforces combined non-archived plot area <= parent `Farm.totalArea` via `AreaConverter`.
+
+
+---
+
+## Phase 9 Repository Additions
+
+- `SqliteMarketplaceRepository`: CRUD, search, filter, and lifecycle transitions for `WasteListing`, `ProduceListing`, `BuyerRequirement`, `EquipmentListing`, `ColdStorageListing`, and `MarketplaceRequest`.
+- `SqliteServicesRepository`: `LoanRecord` CRUD + payments, `InsuranceRecord` CRUD, verified `GovernmentScheme` seeding/lookup, `MandiPriceCache` lookup, and `SustainabilityMetricsSnapshot` computation.

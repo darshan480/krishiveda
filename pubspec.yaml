@@ -40,6 +40,13 @@ dependencies:
   path: ^1.9.1
   path_provider: ^2.1.6
   uuid: ^4.7.0
+  supabase_flutter: ^2.18.6
+  flutter_secure_storage: ^11.2.0
+  image_picker: ^1.2.4
+  tflite_flutter: ^0.12.1
+  image: ^4.14.0
+  speech_to_text: ^7.5.0
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:
@@ -70,6 +77,20 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+    - assets/images/farm_weather_bg.jpg
+    - assets/models/disease/plant_disease_model.tflite
+    - assets/models/disease/labels.txt
+    - assets/models/disease/metadata.json
+    - assets/models/crop_recommendation/rf_model.json
+    - assets/models/crop_recommendation/metadata.json
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Variable.ttf
+    - family: NotoSansDevanagari
+      fonts:
+        - asset: assets/fonts/NotoSansDevanagari-Variable.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -1,13 +1,26 @@
-# KRISHIVEDA Backend (Python / FastAPI)
+# KRISHIVEDA Local AI Backend (FastAPI + Ollama)
 
-Placeholder backend workspace reserved for Phase 2+ API, multi-agent orchestration, and ML inference services.
+## 1. Prerequisites
+- Ollama installed with `OLLAMA_MODELS=C:\Users\darsh\.ollama\models`
+- Model pulled: `ollama pull llama3.2:3b`
+- Python venv created at `d:\KRISHIVEDA\backend\.venv` (`pip install -r requirements.txt`)
 
-## Planned Modules
-- `app/api/`: FastAPI route handlers and schemas
-- `app/agents/`: Master AI Orchestrator and specialized backend agent adapters
-- `app/ml/`: TensorFlow, Keras, Scikit-learn, and TensorFlow Lite model export utilities
-- `app/models/`: Domain models aligned with the Digital Farm Profile and Supabase PostgreSQL schema
-- `app/services/`: Free/open data connectors (weather, mandi prices, schemes) and sync services
+## 2. Startup Commands
+```powershell
+# 1. Ensure Ollama is running
+$env:OLLAMA_MODELS = "C:\Users\darsh\.ollama\models"
+ollama serve
 
-## Python Environment Note
-The host system currently has Python 3.14.3 installed (`C:\Python314\python.exe`). Before installing TensorFlow/Keras and Scikit-learn in later phases, create a separate Python 3.11 or 3.12 virtual environment without removing the system Python 3.14 installation so ML package wheels install cleanly.
+# 2. Start FastAPI bridge (in d:\KRISHIVEDA\backend)
+d:\KRISHIVEDA\backend\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+## 3. Connect Physical Android Phone over USB
+```powershell
+# Forward phone's localhost:8000 to PC's 127.0.0.1:8000
+adb reverse tcp:8000 tcp:8000
+
+# Launch Flutter app with configurable backend endpoint
+powershell -ExecutionPolicy Bypass -File d:\KRISHIVEDA\scripts\run_android.ps1 -DeviceId <DEVICE_ID>
+```
+Note: PC-hosted Llama inference requires the development PC, Ollama, FastAPI, and USB/LAN connection to remain active. When disconnected, the Flutter app automatically falls back to `DeterministicIntentRouter` and offline SQLite/ML agents.

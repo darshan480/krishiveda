@@ -1,8 +1,8 @@
-# KRISHIVEDA — SQLite Database Schema (v1)
+# KRISHIVEDA — SQLite Database Schema (v2)
 
 ## 1. Architecture Overview
 
-- **Engine:** SQLite via `sqflite` (`krishiveda.db`, schema version `1`)
+- **Engine:** SQLite via `sqflite` (`krishiveda.db`, schema version `2`, non-destructive v1 → v2 migration in [DatabaseMigrator](file:///d:/KRISHIVEDA/lib/core/database/migrations/database_migrator.dart))
 - **Foreign Keys:** Enforced on every open/configure (`PRAGMA foreign_keys = ON`)
 - **Identifiers:** UUID v4 (`TEXT PRIMARY KEY`) for offline-safe creation and future Supabase PostgreSQL alignment
 - **Timestamps:** UTC ISO-8601 strings (`created_at`, `updated_at`, `last_synced_at`)
@@ -121,3 +121,28 @@ erDiagram
 - [ecosystem_tables_sql.dart](file:///d:/KRISHIVEDA/lib/core/database/schema/ecosystem_tables_sql.dart)
 - [database_migrator.dart](file:///d:/KRISHIVEDA/lib/core/database/migrations/database_migrator.dart)
 - [sqlite_database_service.dart](file:///d:/KRISHIVEDA/lib/core/database/sqlite_database_service.dart)
+
+
+---
+
+## Phase 5 Schema Migration (v2 → v3)
+
+`DatabaseMigrator._migrateV2ToV3` adds the following nullable/defaulted columns idempotently without altering existing rows:
+- `farms`: `ownership_type`, `photo_path`, `notes`, `is_archived`
+- `farm_plots`: `notes`, `is_archived`
+- `soil_profiles`: `moisture_pct`, `source_notes`
+- `irrigation_profiles`: `last_irrigated_at`, `planned_irrigation_at`, `water_usage_liters`, `notes`
+- `crop_records`: `cultivated_area`, `area_unit`, `season`, `estimated_yield_kg`, `notes`
+- `crop_growth_records`: `plant_condition`, `height_cm`, `photo_path`
+- `crop_disease_records`: `diagnosis_status`, `affected_area`, `recovery_status`, `follow_up_at`
+- `harvest_records`: `unit_name`, `expected_yield_kg`, `marketable_quantity`, `recoverable_waste_kg`, `unusable_waste_kg`
+- `farming_tasks`: `is_archived`
+
+
+---
+
+## Phase 9 Schema Migration (v3 → v4)
+
+`DatabaseMigrator._migrateV3ToV4` adds non-destructive columns to:
+- `produce_listings`: `unit_name`, `harvest_date`, `available_from`, `description`, `photo_path`
+- `waste_listings`: `crop_record_id`, `title`, `unit_name`, `recoverable_quantity`, `waste_condition`, `contamination_status`, `available_from`, `description`, `photo_path`

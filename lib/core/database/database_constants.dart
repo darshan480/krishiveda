@@ -4,7 +4,7 @@ abstract final class DatabaseConstants {
   static const String databaseName = 'krishiveda.db';
 
   /// Current schema version. Increment with a matching migration step.
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 5;
 }
 
 /// Canonical SQLite table names matching future Supabase PostgreSQL tables.
@@ -71,6 +71,8 @@ abstract final class DbTables {
   static const String sustainabilityRecords = 'sustainability_records';
   static const String syncQueueItems = 'sync_queue_items';
   static const String userPreferences = 'user_preferences';
+  static const String communityPosts = 'community_posts';
+  static const String communityComments = 'community_comments';
 }
 
 /// Shared column names enforced across entities.

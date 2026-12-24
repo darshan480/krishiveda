@@ -1,0 +1,33 @@
+{
+  "model_version": "1.0.0-apache2-plantvillage",
+  "architecture": "MobileNetV2/Keras PlantVillage Classifier (TFLite)",
+  "source": "https://github.com/obeshor/Plant-Diseases-Detector",
+  "license": "Apache-2.0",
+  "dataset": "PlantVillage (38 classes)",
+  "input_width": 224,
+  "input_height": 224,
+  "channels": 3,
+  "normalization": "float32_0_to_1",
+  "image_mean": 0.0,
+  "image_std": 255.0,
+  "confidence_threshold": 0.55,
+  "uncertain_threshold": 0.40,
+  "num_classes": 38,
+  "supported_crops": [
+    "Apple",
+    "Blueberry",
+    "Cherry",
+    "Corn (Maize)",
+    "Grape",
+    "Orange",
+    "Peach",
+    "Pepper Bell",
+    "Potato",
+    "Raspberry",
+    "Soybean",
+    "Squash",
+    "Strawberry",
+    "Tomato"
+  ],
+  "local_training_note": "Local TensorFlow DLL blocked by Windows Application Control (WinError 4551); evaluated Apache-2.0 pretrained PlantVillage TFLite model integrated directly per Phase 8 guidelines."
+}

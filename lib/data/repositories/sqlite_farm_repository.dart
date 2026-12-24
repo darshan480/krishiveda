@@ -1,5 +1,6 @@
 import '../../core/database/database_constants.dart';
 import '../../core/errors/database_exceptions.dart';
+import '../../core/utils/area_converter.dart';
 import '../models/farm_model.dart';
 import 'repository_contracts.dart';
 import 'sqlite_base_repository.dart';
@@ -30,7 +31,7 @@ class SqliteFarmRepository extends SqliteBaseRepository
     final List<Map<String, Object?>> rows = await queryRowsScoped(
       table: DbTables.farms,
       ownerId: ownerId,
-      orderBy: 'name ASC',
+      orderBy: 'is_archived ASC, name ASC',
     );
     return rows.map(Farm.fromMap).toList();
   }
@@ -43,7 +44,7 @@ class SqliteFarmRepository extends SqliteBaseRepository
       ownerId: ownerId,
       extraWhere: 'name LIKE ? OR location_name LIKE ? OR district LIKE ?',
       extraArgs: <Object?>[pattern, pattern, pattern],
-      orderBy: 'name ASC',
+      orderBy: 'is_archived ASC, name ASC',
     );
     return rows.map(Farm.fromMap).toList();
   }
@@ -69,13 +70,56 @@ class SqliteFarmRepository extends SqliteBaseRepository
   }
 }
 
-/// SQLite implementation of [PlotRepository] supporting multiple plots per farm.
+/// SQLite implementation of [PlotRepository] enforcing farm ownership and
+/// combined plot area validation across units.
 class SqlitePlotRepository extends SqliteBaseRepository
     implements PlotRepository {
   const SqlitePlotRepository(super.databaseService);
 
+  Future<void> _validatePlotAgainstFarm(
+    FarmPlot plot, {
+    String? excludingPlotId,
+  }) async {
+    final Map<String, Object?>? farmRow = await findRowByIdScoped(
+      table: DbTables.farms,
+      id: plot.farmId,
+      ownerId: plot.ownerId,
+    );
+    if (farmRow == null) {
+      throw const AppDatabaseException(
+        'Parent farm not found for the authenticated owner.',
+      );
+    }
+
+    if (plot.isArchived) return;
+
+    final Farm farm = Farm.fromMap(farmRow);
+    final List<FarmPlot> existingPlots = await listByFarm(
+      plot.farmId,
+      ownerId: plot.ownerId,
+    );
+
+    double totalPlotSqMeters = AreaConverter.toSqMeters(plot.area, plot.areaUnit);
+    for (final FarmPlot existing in existingPlots) {
+      if (existing.id == excludingPlotId || existing.isArchived) continue;
+      totalPlotSqMeters +=
+          AreaConverter.toSqMeters(existing.area, existing.areaUnit);
+    }
+
+    final double farmSqMeters =
+        AreaConverter.toSqMeters(farm.totalArea, farm.areaUnit);
+    if (totalPlotSqMeters > farmSqMeters + 0.01) {
+      throw ValidationException(
+        'Combined plot area exceeds total farm area (${farm.totalArea} ${farm.areaUnit}).',
+        field: 'area',
+      );
+    }
+  }
+
   @override
   Future<FarmPlot> createPlot(FarmPlot plot) async {
+    plot.validate();
+    await _validatePlotAgainstFarm(plot);
     await insertWithSync(table: DbTables.farmPlots, entity: plot);
     return plot;
   }
@@ -100,7 +144,7 @@ class SqlitePlotRepository extends SqliteBaseRepository
       ownerId: ownerId,
       extraWhere: 'farm_id = ?',
       extraArgs: <Object?>[farmId],
-      orderBy: 'name ASC',
+      orderBy: 'is_archived ASC, name ASC',
     );
     return rows.map(FarmPlot.fromMap).toList();
   }
@@ -110,13 +154,15 @@ class SqlitePlotRepository extends SqliteBaseRepository
     final List<Map<String, Object?>> rows = await queryRowsScoped(
       table: DbTables.farmPlots,
       ownerId: ownerId,
-      orderBy: 'name ASC',
+      orderBy: 'is_archived ASC, name ASC',
     );
     return rows.map(FarmPlot.fromMap).toList();
   }
 
   @override
   Future<FarmPlot> updatePlot(FarmPlot plot) async {
+    plot.validate();
+    await _validatePlotAgainstFarm(plot, excludingPlotId: plot.id);
     final int updated = await updateWithSync(
       table: DbTables.farmPlots,
       entity: plot,

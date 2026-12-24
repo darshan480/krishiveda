@@ -50,6 +50,7 @@ class FarmingTask extends SyncableEntity {
     DateTime? completedAt,
     this.assignedWorkerId,
     this.isAgentSuggested = false,
+    this.isArchived = false,
     super.syncStatus,
     super.lastSyncedAt,
     super.version,
@@ -71,6 +72,7 @@ class FarmingTask extends SyncableEntity {
   final DateTime? completedAt;
   final String? assignedWorkerId;
   final bool isAgentSuggested;
+  final bool isArchived;
 
   @override
   void validate() {
@@ -90,6 +92,7 @@ class FarmingTask extends SyncableEntity {
     DateTime? completedAt,
     String? assignedWorkerId,
     bool? isAgentSuggested,
+    bool? isArchived,
     SyncStatus? syncStatus,
     DateTime? lastSyncedAt,
     int? version,
@@ -111,6 +114,7 @@ class FarmingTask extends SyncableEntity {
       completedAt: completedAt ?? this.completedAt,
       assignedWorkerId: assignedWorkerId ?? this.assignedWorkerId,
       isAgentSuggested: isAgentSuggested ?? this.isAgentSuggested,
+      isArchived: isArchived ?? this.isArchived,
       syncStatus: syncStatus ?? this.syncStatus,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       version: version ?? this.version,
@@ -135,6 +139,7 @@ class FarmingTask extends SyncableEntity {
         'completed_at': ModelCodec.toNullableUtcIso(completedAt),
         'assigned_worker_id': assignedWorkerId,
         'is_agent_suggested': ModelCodec.boolToInt(isAgentSuggested),
+        'is_archived': ModelCodec.boolToInt(isArchived),
       };
 
   factory FarmingTask.fromMap(Map<String, Object?> map) {
@@ -153,6 +158,7 @@ class FarmingTask extends SyncableEntity {
       completedAt: ModelCodec.parseNullableUtc(map['completed_at']),
       assignedWorkerId: map['assigned_worker_id'] as String?,
       isAgentSuggested: ModelCodec.intToBool(map['is_agent_suggested']),
+      isArchived: ModelCodec.intToBool(map['is_archived']),
       syncStatus: SyncStatus.fromString(map['sync_status'] as String?),
       lastSyncedAt: ModelCodec.parseNullableUtc(map['last_synced_at']),
       version: (map['version'] as int?) ?? 1,

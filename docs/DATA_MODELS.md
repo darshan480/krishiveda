@@ -41,3 +41,12 @@ Located in [agent_contexts.dart](file:///d:/KRISHIVEDA/lib/agents/contracts/agen
 - `ResourceContext`: Pending tasks, water sources, estimated waste, available equipment
 - `AgentContext`: Unified request envelope combining active roles, offline flag, and typed domain contexts
 - `AgentResult`: Standardized output containing summary, `requiresUserApproval`, `isOfflineGenerated`, `confidenceScore`, `contributingFactors`, and `disclaimer`
+
+
+---
+
+## Phase 5 Model Additions
+
+- `IrrigationProfile` (`lib/data/models/farm_model.dart`): Irrigation method, last/planned irrigation timestamps, water usage (liters), notes.
+- `CropGrowthRecord` & `HarvestRecord` (`lib/data/models/crop_model.dart`): Growth observation timeline entries and harvest yield/waste breakdown validation (`marketable + recoverableWaste + unusableWaste <= quantityKg`).
+- `Farm`, `FarmPlot`, `SoilProfile`, `WaterSource`, `CropRecord`, `CropDiseaseRecord`, and `FarmingTask` extended with Phase 5 fields (`isArchived`, `moisturePct`, `diagnosisStatus`, `season`, etc.) and validation rules.

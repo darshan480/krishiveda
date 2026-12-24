@@ -24,10 +24,15 @@ abstract final class EcosystemTablesSql {
       crop_name TEXT NOT NULL,
       variety TEXT,
       quantity_kg REAL NOT NULL,
+      unit_name TEXT NOT NULL DEFAULT 'kg',
       price_per_kg_paise INTEGER NOT NULL,
       quality_grade TEXT,
       location_name TEXT,
-      status TEXT NOT NULL DEFAULT 'active',
+      harvest_date TEXT,
+      available_from TEXT,
+      description TEXT,
+      photo_path TEXT,
+      status TEXT NOT NULL DEFAULT 'draft',
       $_syncColumns,
       FOREIGN KEY (farm_id) REFERENCES ${DbTables.farms}(id) ON DELETE SET NULL,
       FOREIGN KEY (owner_id) REFERENCES ${DbTables.users}(id) ON DELETE CASCADE
@@ -37,12 +42,21 @@ abstract final class EcosystemTablesSql {
     CREATE TABLE IF NOT EXISTS ${DbTables.wasteListings} (
       id TEXT PRIMARY KEY,
       farm_id TEXT,
+      crop_record_id TEXT,
+      title TEXT,
       waste_type TEXT NOT NULL,
       reuse_pathway TEXT NOT NULL,
       quantity_kg REAL NOT NULL,
+      unit_name TEXT NOT NULL DEFAULT 'kg',
+      recoverable_quantity REAL,
+      waste_condition TEXT,
+      contamination_status TEXT NOT NULL DEFAULT 'unknown',
       price_paise INTEGER NOT NULL DEFAULT 0,
       location_name TEXT,
-      status TEXT NOT NULL DEFAULT 'active',
+      available_from TEXT,
+      description TEXT,
+      photo_path TEXT,
+      status TEXT NOT NULL DEFAULT 'draft',
       $_syncColumns,
       FOREIGN KEY (farm_id) REFERENCES ${DbTables.farms}(id) ON DELETE SET NULL,
       FOREIGN KEY (owner_id) REFERENCES ${DbTables.users}(id) ON DELETE CASCADE
@@ -293,10 +307,35 @@ abstract final class EcosystemTablesSql {
       user_id TEXT NOT NULL UNIQUE,
       preferred_locale TEXT NOT NULL DEFAULT 'en',
       theme_mode TEXT NOT NULL DEFAULT 'system',
+      active_role_id TEXT,
+      notifications_enabled INTEGER NOT NULL DEFAULT 1,
       voice_alerts_enabled INTEGER NOT NULL DEFAULT 1,
       offline_mode_only INTEGER NOT NULL DEFAULT 0,
       $_syncColumns,
       FOREIGN KEY (user_id) REFERENCES ${DbTables.users}(id) ON DELETE CASCADE
+    )
+    ''',
+    '''
+    CREATE TABLE IF NOT EXISTS ${DbTables.communityPosts} (
+      id TEXT PRIMARY KEY,
+      author_name TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'general',
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      is_reported INTEGER NOT NULL DEFAULT 0,
+      $_syncColumns,
+      FOREIGN KEY (owner_id) REFERENCES ${DbTables.users}(id) ON DELETE CASCADE
+    )
+    ''',
+    '''
+    CREATE TABLE IF NOT EXISTS ${DbTables.communityComments} (
+      id TEXT PRIMARY KEY,
+      post_id TEXT NOT NULL,
+      author_name TEXT NOT NULL,
+      body TEXT NOT NULL,
+      $_syncColumns,
+      FOREIGN KEY (post_id) REFERENCES ${DbTables.communityPosts}(id) ON DELETE CASCADE,
+      FOREIGN KEY (owner_id) REFERENCES ${DbTables.users}(id) ON DELETE CASCADE
     )
     ''',
   ];

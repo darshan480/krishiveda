@@ -3,6 +3,7 @@ import '../models/base_entity.dart';
 import '../models/crop_model.dart';
 import '../models/farm_model.dart';
 import '../models/finance_model.dart';
+import '../models/role_profiles.dart';
 import '../models/supporting_models.dart';
 import '../models/sync_queue_item.dart';
 import '../models/task_model.dart';
@@ -22,9 +23,45 @@ abstract interface class UserRepository {
     String? badgeLabel,
   });
   Future<List<UserRoleAssignment>> getRolesForUser(String userId);
+  Future<List<UserRoleAssignment>> replaceRoles(
+    String userId,
+    List<UserRole> roles, {
+    UserRole? primaryRole,
+  });
+  Future<void> setPrimaryRole(String userId, UserRole role);
   Future<void> removeRole(String userId, UserRole role);
   Future<FarmerProfile> saveFarmerProfile(FarmerProfile profile);
   Future<FarmerProfile?> getFarmerProfile(String userId);
+}
+
+/// Contract for persisting all 7 role-specific profile extensions.
+abstract interface class RoleProfileRepository {
+  Future<FarmerProfile?> getFarmerProfile(String userId);
+  Future<FarmerProfile> saveFarmerProfile(FarmerProfile profile);
+
+  Future<WorkerProfile?> getWorkerProfile(String userId);
+  Future<WorkerProfile> saveWorkerProfile(WorkerProfile profile);
+
+  Future<BuyerProfile?> getBuyerProfile(String userId);
+  Future<BuyerProfile> saveBuyerProfile(BuyerProfile profile);
+
+  Future<SellerProfile?> getSellerProfile(String userId);
+  Future<SellerProfile> saveSellerProfile(SellerProfile profile);
+
+  Future<EquipmentProviderProfile?> getEquipmentProviderProfile(String userId);
+  Future<EquipmentProviderProfile> saveEquipmentProviderProfile(
+    EquipmentProviderProfile profile,
+  );
+
+  Future<ColdStorageProviderProfile?> getColdStorageProviderProfile(
+    String userId,
+  );
+  Future<ColdStorageProviderProfile> saveColdStorageProviderProfile(
+    ColdStorageProviderProfile profile,
+  );
+
+  Future<ExpertProfile?> getExpertProfile(String userId);
+  Future<ExpertProfile> saveExpertProfile(ExpertProfile profile);
 }
 
 /// Contract for owner-scoped farm persistence and search.
@@ -65,6 +102,36 @@ abstract interface class CropRepository {
   Future<CropTreatmentRecord> addTreatmentRecord(CropTreatmentRecord record);
   Future<List<CropTreatmentRecord>> listTreatmentsForCrop(
     String cropRecordId, {
+    required String ownerId,
+  });
+  Future<CropGrowthRecord> addGrowthRecord(CropGrowthRecord record);
+  Future<List<CropGrowthRecord>> listGrowthRecordsForCrop(
+    String cropRecordId, {
+    required String ownerId,
+  });
+  Future<HarvestRecord> addHarvestRecord(HarvestRecord record);
+  Future<List<HarvestRecord>> listHarvestsForCrop(
+    String cropRecordId, {
+    required String ownerId,
+  });
+  Future<List<HarvestRecord>> listHarvestsByOwner(String ownerId);
+}
+
+/// Contract for soil profiles, water sources, and irrigation profiles.
+abstract interface class SoilAndWaterRepository {
+  Future<SoilProfile> saveSoilProfile(SoilProfile profile);
+  Future<List<SoilProfile>> listSoilProfilesByFarm(
+    String farmId, {
+    required String ownerId,
+  });
+  Future<WaterSource> saveWaterSource(WaterSource source);
+  Future<List<WaterSource>> listWaterSourcesByFarm(
+    String farmId, {
+    required String ownerId,
+  });
+  Future<IrrigationProfile> saveIrrigationProfile(IrrigationProfile profile);
+  Future<List<IrrigationProfile>> listIrrigationProfilesByFarm(
+    String farmId, {
     required String ownerId,
   });
 }

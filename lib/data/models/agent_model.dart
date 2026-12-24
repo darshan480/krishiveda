@@ -1,3 +1,4 @@
+import '../../core/utils/uuid_generator.dart';
 import 'base_entity.dart';
 
 /// Persisted AI agent activity audit record.
@@ -181,6 +182,31 @@ class AgentRecommendation extends SyncableEntity {
         'requires_user_approval': ModelCodec.boolToInt(requiresUserApproval),
         'status': status.trim(),
       };
+
+  factory AgentRecommendation.fromMap(Map<String, Object?> map) {
+    return AgentRecommendation(
+      id: map['id']! as String,
+      ownerId: map['owner_id']! as String,
+      agentId: map['agent_id']! as String,
+      triggerType: map['trigger_type']! as String,
+      farmId: map['farm_id'] as String?,
+      cropRecordId: map['crop_record_id'] as String?,
+      title: map['title']! as String,
+      recommendation: map['recommendation']! as String,
+      decisionSummary: map['decision_summary']! as String,
+      confidenceScore: (map['confidence_score'] as num?)?.toDouble(),
+      disclaimer: map['disclaimer'] as String?,
+      requiresUserApproval:
+          ModelCodec.intToBool(map['requires_user_approval']),
+      status: (map['status'] as String?) ?? 'pending_review',
+      syncStatus: SyncStatus.fromString(map['sync_status'] as String?),
+      lastSyncedAt: ModelCodec.parseNullableUtc(map['last_synced_at']),
+      version: (map['version'] as int?) ?? 1,
+      isDeleted: ModelCodec.intToBool(map['is_deleted']),
+      createdAt: ModelCodec.parseUtc(map['created_at']),
+      updatedAt: ModelCodec.parseUtc(map['updated_at']),
+    );
+  }
 }
 
 /// Executable or approval-gated action linked to an [AgentRecommendation].
@@ -213,6 +239,36 @@ class AgentAction extends SyncableEntity {
   final DateTime? executedAt;
   final String? errorMessage;
 
+  AgentAction copyWith({
+    String? actionStatus,
+    DateTime? executedAt,
+    String? errorMessage,
+    SyncStatus? syncStatus,
+    DateTime? lastSyncedAt,
+    int? version,
+    bool? isDeleted,
+    DateTime? updatedAt,
+  }) {
+    return AgentAction(
+      id: id,
+      ownerId: ownerId,
+      recommendationId: recommendationId,
+      agentId: agentId,
+      actionType: actionType,
+      payloadJson: payloadJson,
+      requiresUserApproval: requiresUserApproval,
+      actionStatus: actionStatus ?? this.actionStatus,
+      executedAt: executedAt ?? this.executedAt,
+      errorMessage: errorMessage ?? this.errorMessage,
+      syncStatus: syncStatus ?? this.syncStatus,
+      lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      version: version ?? this.version,
+      isDeleted: isDeleted ?? this.isDeleted,
+      createdAt: createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
   @override
   void validate() {
     validateCommon();
@@ -233,4 +289,96 @@ class AgentAction extends SyncableEntity {
         'executed_at': ModelCodec.toNullableUtcIso(executedAt),
         'error_message': errorMessage?.trim(),
       };
+
+  factory AgentAction.fromMap(Map<String, Object?> map) {
+    return AgentAction(
+      id: map['id']! as String,
+      ownerId: map['owner_id']! as String,
+      recommendationId: map['recommendation_id']! as String,
+      agentId: map['agent_id']! as String,
+      actionType: map['action_type']! as String,
+      payloadJson: map['payload_json'] as String?,
+      requiresUserApproval:
+          ModelCodec.intToBool(map['requires_user_approval'], fallback: true),
+      actionStatus: (map['action_status'] as String?) ?? 'awaiting_approval',
+      executedAt: ModelCodec.parseNullableUtc(map['executed_at']),
+      errorMessage: map['error_message'] as String?,
+      syncStatus: SyncStatus.fromString(map['sync_status'] as String?),
+      lastSyncedAt: ModelCodec.parseNullableUtc(map['last_synced_at']),
+      version: (map['version'] as int?) ?? 1,
+      isDeleted: ModelCodec.intToBool(map['is_deleted']),
+      createdAt: ModelCodec.parseUtc(map['created_at']),
+      updatedAt: ModelCodec.parseUtc(map['updated_at']),
+    );
+  }
+}
+
+/// Structured execution step log persisted in `agent_execution_logs`.
+class AgentExecutionLog {
+  AgentExecutionLog({
+    String? id,
+    required this.ownerId,
+    required this.agentId,
+    this.actionId,
+    this.activityId,
+    this.logLevel = 'info',
+    required this.message,
+    this.errorDetails,
+    DateTime? loggedAt,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  })  : id = id ?? UuidGenerator.v4(),
+        loggedAt = (loggedAt ?? DateTime.now()).toUtc(),
+        createdAt = (createdAt ?? DateTime.now()).toUtc(),
+        updatedAt = (updatedAt ?? DateTime.now()).toUtc();
+
+  final String id;
+  final String ownerId;
+  final String agentId;
+  final String? actionId;
+  final String? activityId;
+  final String logLevel;
+  final String message;
+  final String? errorDetails;
+  final DateTime loggedAt;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  void validate() {
+    ModelCodec.requireUuid(id, 'id');
+    ModelCodec.requireNonEmpty(ownerId, 'ownerId');
+    ModelCodec.requireNonEmpty(agentId, 'agentId');
+    ModelCodec.requireNonEmpty(logLevel, 'logLevel');
+    ModelCodec.requireNonEmpty(message, 'message');
+  }
+
+  Map<String, Object?> toMap() => <String, Object?>{
+        'id': id,
+        'owner_id': ownerId,
+        'agent_id': agentId.trim(),
+        'action_id': actionId,
+        'activity_id': activityId,
+        'log_level': logLevel.trim(),
+        'message': message.trim(),
+        'error_details': errorDetails?.trim(),
+        'logged_at': ModelCodec.toUtcIso(loggedAt),
+        'created_at': ModelCodec.toUtcIso(createdAt),
+        'updated_at': ModelCodec.toUtcIso(updatedAt),
+      };
+
+  factory AgentExecutionLog.fromMap(Map<String, Object?> map) {
+    return AgentExecutionLog(
+      id: map['id']! as String,
+      ownerId: map['owner_id']! as String,
+      agentId: map['agent_id']! as String,
+      actionId: map['action_id'] as String?,
+      activityId: map['activity_id'] as String?,
+      logLevel: (map['log_level'] as String?) ?? 'info',
+      message: map['message']! as String,
+      errorDetails: map['error_details'] as String?,
+      loggedAt: ModelCodec.parseUtc(map['logged_at']),
+      createdAt: ModelCodec.parseUtc(map['created_at']),
+      updatedAt: ModelCodec.parseUtc(map['updated_at']),
+    );
+  }
 }
