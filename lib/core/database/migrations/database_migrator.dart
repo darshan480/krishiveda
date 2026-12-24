@@ -51,6 +51,12 @@ abstract final class DatabaseMigrator {
         await onCreate(db, 1);
       case 2:
         await _migrateV1ToV2(db);
+      case 3:
+        await _migrateV2ToV3(db);
+      case 4:
+        await _migrateV3ToV4(db);
+      case 5:
+        await _migrateV4ToV5(db);
       default:
         throw UnsupportedError(
           'Unsupported SQLite schema migration target version: $version',
@@ -159,6 +165,186 @@ abstract final class DatabaseMigrator {
       DbTables.userPreferences,
       'notifications_enabled INTEGER NOT NULL DEFAULT 1',
     );
+  }
+
+  /// Non-destructive v2 -> v3 migration adding Phase 5 Digital Farm Profile
+  /// and Crop Management columns.
+  static Future<void> _migrateV2ToV3(Database db) async {
+    await _addColumnIfMissing(db, DbTables.farms, 'farming_method TEXT');
+    await _addColumnIfMissing(db, DbTables.farms, 'ownership_type TEXT');
+    await _addColumnIfMissing(db, DbTables.farms, 'photo_path TEXT');
+    await _addColumnIfMissing(
+      db,
+      DbTables.farms,
+      'is_archived INTEGER NOT NULL DEFAULT 0',
+    );
+
+    await _addColumnIfMissing(
+      db,
+      DbTables.farmPlots,
+      'is_archived INTEGER NOT NULL DEFAULT 0',
+    );
+
+    await _addColumnIfMissing(db, DbTables.soilProfiles, 'moisture_pct REAL');
+    await _addColumnIfMissing(db, DbTables.soilProfiles, 'source_notes TEXT');
+
+    await _addColumnIfMissing(
+      db,
+      DbTables.irrigationProfiles,
+      'last_irrigated_at TEXT',
+    );
+    await _addColumnIfMissing(
+      db,
+      DbTables.irrigationProfiles,
+      'planned_irrigation_at TEXT',
+    );
+    await _addColumnIfMissing(
+      db,
+      DbTables.irrigationProfiles,
+      'water_usage_liters REAL',
+    );
+    await _addColumnIfMissing(db, DbTables.irrigationProfiles, 'notes TEXT');
+
+    await _addColumnIfMissing(
+      db,
+      DbTables.cropRecords,
+      'cultivated_area REAL',
+    );
+    await _addColumnIfMissing(
+      db,
+      DbTables.cropRecords,
+      "area_unit TEXT NOT NULL DEFAULT 'acre'",
+    );
+    await _addColumnIfMissing(
+      db,
+      DbTables.cropRecords,
+      "season TEXT NOT NULL DEFAULT 'kharif'",
+    );
+
+    await _addColumnIfMissing(
+      db,
+      DbTables.cropGrowthRecords,
+      'plant_condition TEXT',
+    );
+    await _addColumnIfMissing(
+      db,
+      DbTables.cropGrowthRecords,
+      'photo_path TEXT',
+    );
+
+    await _addColumnIfMissing(
+      db,
+      DbTables.cropDiseaseRecords,
+      "diagnosis_status TEXT NOT NULL DEFAULT 'farmer_reported'",
+    );
+    await _addColumnIfMissing(
+      db,
+      DbTables.cropDiseaseRecords,
+      'affected_area TEXT',
+    );
+    await _addColumnIfMissing(
+      db,
+      DbTables.cropDiseaseRecords,
+      'photo_path TEXT',
+    );
+    await _addColumnIfMissing(
+      db,
+      DbTables.cropDiseaseRecords,
+      "recovery_status TEXT NOT NULL DEFAULT 'active'",
+    );
+    await _addColumnIfMissing(
+      db,
+      DbTables.cropDiseaseRecords,
+      'follow_up_at TEXT',
+    );
+
+    await _addColumnIfMissing(
+      db,
+      DbTables.harvestRecords,
+      "unit_name TEXT NOT NULL DEFAULT 'kg'",
+    );
+    await _addColumnIfMissing(
+      db,
+      DbTables.harvestRecords,
+      'expected_yield_kg REAL',
+    );
+    await _addColumnIfMissing(
+      db,
+      DbTables.harvestRecords,
+      'marketable_quantity REAL',
+    );
+    await _addColumnIfMissing(
+      db,
+      DbTables.harvestRecords,
+      'recoverable_waste_kg REAL DEFAULT 0',
+    );
+    await _addColumnIfMissing(
+      db,
+      DbTables.harvestRecords,
+      'unusable_waste_kg REAL DEFAULT 0',
+    );
+
+    await _addColumnIfMissing(
+      db,
+      DbTables.farmingTasks,
+      'is_archived INTEGER NOT NULL DEFAULT 0',
+    );
+  }
+
+  /// Non-destructive v3 -> v4 migration adding Phase 9 Waste-to-Wealth and
+  /// Produce Marketplace fields while preserving existing local records.
+  static Future<void> _migrateV3ToV4(Database db) async {
+    await _addColumnIfMissing(db, DbTables.produceListings, "unit_name TEXT NOT NULL DEFAULT 'kg'");
+    await _addColumnIfMissing(db, DbTables.produceListings, 'harvest_date TEXT');
+    await _addColumnIfMissing(db, DbTables.produceListings, 'available_from TEXT');
+    await _addColumnIfMissing(db, DbTables.produceListings, 'description TEXT');
+    await _addColumnIfMissing(db, DbTables.produceListings, 'photo_path TEXT');
+
+    await _addColumnIfMissing(db, DbTables.wasteListings, 'crop_record_id TEXT');
+    await _addColumnIfMissing(db, DbTables.wasteListings, 'title TEXT');
+    await _addColumnIfMissing(db, DbTables.wasteListings, "unit_name TEXT NOT NULL DEFAULT 'kg'");
+    await _addColumnIfMissing(db, DbTables.wasteListings, 'recoverable_quantity REAL');
+    await _addColumnIfMissing(db, DbTables.wasteListings, 'waste_condition TEXT');
+    await _addColumnIfMissing(db, DbTables.wasteListings, "contamination_status TEXT NOT NULL DEFAULT 'unknown'");
+    await _addColumnIfMissing(db, DbTables.wasteListings, 'available_from TEXT');
+    await _addColumnIfMissing(db, DbTables.wasteListings, 'description TEXT');
+    await _addColumnIfMissing(db, DbTables.wasteListings, 'photo_path TEXT');
+  }
+
+  /// Non-destructive v4 -> v5 migration adding local Farmer Community tables.
+  static Future<void> _migrateV4ToV5(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ${DbTables.communityPosts} (
+        id TEXT PRIMARY KEY,
+        author_name TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'general',
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        is_reported INTEGER NOT NULL DEFAULT 0,
+        owner_id TEXT NOT NULL,
+        sync_status TEXT NOT NULL DEFAULT 'pending',
+        last_synced_at TEXT,
+        version INTEGER NOT NULL DEFAULT 1,
+        is_deleted INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ${DbTables.communityComments} (
+        id TEXT PRIMARY KEY,
+        post_id TEXT NOT NULL,
+        author_name TEXT NOT NULL,
+        body TEXT NOT NULL,
+        owner_id TEXT NOT NULL,
+        sync_status TEXT NOT NULL DEFAULT 'pending',
+        last_synced_at TEXT,
+        version INTEGER NOT NULL DEFAULT 1,
+        is_deleted INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
   }
 
   static Future<void> _addColumnIfMissing(

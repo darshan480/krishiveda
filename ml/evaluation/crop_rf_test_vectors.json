@@ -1,0 +1,327 @@
+[
+  {
+    "features": [
+      29.0,
+      139.0,
+      205.0,
+      23.641424,
+      93.744615,
+      6.155939,
+      116.691218
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      29.0,
+      128.0,
+      198.0,
+      22.44075,
+      92.707851,
+      5.685062,
+      121.497733
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      27.0,
+      138.0,
+      201.0,
+      23.666821,
+      93.901911,
+      5.952368,
+      105.400475
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      33.0,
+      121.0,
+      203.0,
+      22.456967,
+      94.762854,
+      5.605934,
+      114.840772
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      10.0,
+      141.0,
+      201.0,
+      22.126594,
+      90.978183,
+      6.386021,
+      104.541228
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      21.0,
+      135.0,
+      198.0,
+      23.860871,
+      94.920481,
+      5.765015,
+      105.024133
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      10.0,
+      125.0,
+      196.0,
+      22.312537,
+      90.035771,
+      5.730557,
+      113.068815
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      25.0,
+      143.0,
+      198.0,
+      22.812125,
+      91.518617,
+      6.027314,
+      107.855225
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      33.0,
+      138.0,
+      198.0,
+      22.294235,
+      90.69034,
+      6.222391,
+      122.741874
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      5.0,
+      136.0,
+      195.0,
+      22.356287,
+      91.923605,
+      6.264203,
+      107.769741
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      14.0,
+      128.0,
+      205.0,
+      22.60801,
+      94.589006,
+      6.22629,
+      116.039659
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      32.0,
+      141.0,
+      203.0,
+      21.259411,
+      92.844162,
+      5.821348,
+      109.065847
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      29.0,
+      144.0,
+      204.0,
+      22.433245,
+      92.486677,
+      5.800449,
+      119.102519
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      28.0,
+      123.0,
+      198.0,
+      23.462603,
+      91.45665,
+      5.682751,
+      111.77634
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      40.0,
+      144.0,
+      196.0,
+      22.717507,
+      92.254799,
+      5.987263,
+      107.028987
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      10.0,
+      140.0,
+      197.0,
+      22.169395,
+      90.271856,
+      6.229499,
+      124.468311
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      20.0,
+      139.0,
+      202.0,
+      23.502014,
+      92.21084,
+      5.669991,
+      107.986895
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      40.0,
+      136.0,
+      202.0,
+      22.852674,
+      94.576458,
+      5.935336,
+      117.531403
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      20.0,
+      129.0,
+      201.0,
+      23.410447,
+      91.699133,
+      5.587906,
+      116.077793
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      31.0,
+      137.0,
+      196.0,
+      22.144641,
+      93.825674,
+      6.400321,
+      120.631078
+    ],
+    "expected_python_pred": "apple",
+    "true_label": "apple"
+  },
+  {
+    "features": [
+      94.0,
+      91.0,
+      51.0,
+      29.160934,
+      76.674842,
+      5.618094,
+      109.575944
+    ],
+    "expected_python_pred": "banana",
+    "true_label": "banana"
+  },
+  {
+    "features": [
+      112.0,
+      73.0,
+      48.0,
+      29.244064,
+      77.320172,
+      5.707489,
+      90.667279
+    ],
+    "expected_python_pred": "banana",
+    "true_label": "banana"
+  },
+  {
+    "features": [
+      108.0,
+      89.0,
+      53.0,
+      29.120369,
+      80.180807,
+      5.90877,
+      112.398206
+    ],
+    "expected_python_pred": "banana",
+    "true_label": "banana"
+  },
+  {
+    "features": [
+      106.0,
+      70.0,
+      55.0,
+      25.868248,
+      78.523999,
+      5.740555,
+      116.301956
+    ],
+    "expected_python_pred": "banana",
+    "true_label": "banana"
+  },
+  {
+    "features": [
+      99.0,
+      73.0,
+      53.0,
+      26.29039,
+      81.060038,
+      5.871702,
+      118.673037
+    ],
+    "expected_python_pred": "banana",
+    "true_label": "banana"
+  }
+]

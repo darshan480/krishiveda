@@ -20,3 +20,13 @@ Every contributor and AI agent working on KRISHIVEDA must strictly enforce the f
 16. **Minimal Dependencies:** Do not unnecessarily introduce complex frameworks or unstable packages; verify version compatibility before installing.
 17. **Preserve Working Code:** Protect existing passing features during incremental edits.
 18. **Continuous Documentation:** Keep `docs/PROGRESS_LOG.md`, `docs/FEATURE_TRACKER.md`, and `docs/TESTING_CHECKLIST.md` accurate after every milestone.
+
+
+---
+
+## Supabase Run Configuration Rule (Permanent)
+
+- **Never launch `flutter run` without Supabase `--dart-define` configuration.**
+- Store local credentials in `.env.local` (excluded from Git via `.env.*` in `.gitignore`) using `.env.example` as the template.
+- Always launch Android development builds via `powershell -ExecutionPolicy Bypass -File scripts/run_android.ps1` (or equivalent `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...`) so `SupabaseConfig.fromEnvironment()` is always populated and `"Supabase authentication is not configured for this build."` never recurs.
+- Never hardcode keys in Dart source files or commit `.env.local` to Git.

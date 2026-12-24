@@ -72,3 +72,143 @@
 
 ### Next Recommended Phase
 - **Phase 4:** Digital Farm Profile & Plot Management UI, Crop Management, Daily Task Manager, and Role-Specific Dashboards.
+
+---
+
+## Phase 4: Main UI and Navigation (2026-12-23)
+
+### Implemented Main Application Shell & Navigation
+- Built `MainShellScreen` with 5 state-preserving `IndexedStack` tabs (`Home`, `My Farm`, prominent central `KRISHI AI`, `Marketplace`, `More`).
+- Built role-aware `HomeDashboardTab` featuring personalized greeting, profile photo avatar, active role switcher, online/offline indicator, weather overview card (honest unconnected state), `KRISHI AI` companion card, real SQLite Farm/Plot/Crop/Task/Activity summaries, and 15 Quick Services cards.
+- Built `MyFarmTab`, `FarmFormScreen`, and `FarmDetailScreen` backed by real `SqliteFarmRepository` and `SqlitePlotRepository` (list, add, edit, delete farms, and add land plots).
+- Built `KrishiAiTab` with lightweight animated `KrishiRobotAvatar`, chat UI, mic/voice feedback, suggested questions, 6 specialized agent capability cards, real SQLite `AgentActivity` log, and `AiCompanionGateway` interface for Archana.
+- Built `MarketplaceTab` (5 categories) and `MoreTab` (profile, roles, settings, teammate modules, About, Logout) with reusable `ModulePlaceholderScreen` integration entry points for Archana and Gauri.
+- Verified `flutter analyze` (0 issues), `flutter test` (24/24 passing), and live hot-restart on physical Android phone `SM M176B` (`RZGL42EA4AR`) with Supabase `--dart-define`.
+
+---
+
+## Phase 5: Digital Farm Profile and Crop Management (2026-12-23)
+
+### Implemented Digital Farm Profile, Crop & Task Management
+- Upgraded SQLite schema from v2 to v3 (`DatabaseMigrator._migrateV2ToV3`) using non-destructive `ALTER TABLE` additions across `farms`, `farm_plots`, `soil_profiles`, `irrigation_profiles`, `crop_records`, `crop_growth_records`, `crop_disease_records`, `harvest_records`, and `farming_tasks`.
+- Created `AreaConverter` supporting `acre`, `hectare`, `sqm`, and `guntha` conversions and enforcing combined non-archived plot area <= total farm area inside `SqlitePlotRepository`.
+- Implemented `SqliteSoilAndWaterRepository` (`SoilProfile`, `WaterSource`, `IrrigationProfile`) with pH/moisture validation, farm ownership checks, and atomic sync queue writes.
+- Extended `SqliteCropRepository` with `CropGrowthRecord` and `HarvestRecord` CRUD, date validation (`expectedHarvestDate >= sowingDate`), and harvest breakdown validation (`marketable + recoverableWaste + unusableWaste <= quantityKg`).
+- Implemented UI-independent `FarmContextService` (`DigitalFarmContextBundle`) populating `AgentContext` (`FarmContext`, `CropContext`, `FinancialContext`, `ResourceContext`) and explicit `missingDataFields` for Archana's Master AI Orchestrator.
+- Built full Phase 5 UI: upgraded `MyFarmTab`, `FarmFormScreen`, `FarmDetailScreen`, `SoilProfileScreen`, `WaterIrrigationScreen`, `MyCropsScreen`, `CropFormScreen`, `CropDetailScreen` (Overview, Growth Timeline, Disease/Treatment with `farmer_reported` distinction, Harvest), and `FarmingTasksScreen` (Today, Upcoming, Overdue, Completed, Archived), plus `QuickServicesSection` links.
+- Added comprehensive Phase 5 unit & persistence tests in `test/farm/phase5_farm_crop_context_test.dart`.
+- Created `docs/FARM_MANAGEMENT.md`, `docs/CROP_MANAGEMENT.md`, and `docs/FARM_AGENT_CONTEXT.md`.
+
+
+---
+
+## Phase 6: Master AI Orchestrator (2026-12-23)
+
+### Implemented Orchestrator & Tool Execution
+- Built UI-independent `MasterAiOrchestrator` (`lib/agents/orchestrator/`) with `AgentRegistry` (6 domains), `DeterministicIntentRouter` (13 agricultural intents + `unknown`), `AgriculturalEventProcessor` (10 event types + deduplication), `ExecutionPlanner` (bounded steps + dependencies), `ToolRegistry`/`ToolExecutor` (10 SQLite-backed tools), `ApprovalManager`, `RecommendationConflictResolver`, and `ExecutionHistoryService`.
+- Added `AgentExecutionLog`, `SqliteAgentAuditRepository`, `SqliteNotificationRepository`, and `SqliteWeatherCacheRepository` over existing SQLite v3 tables (no destructive DB changes).
+- Connected `OrchestratorController`, `KrishiAiTab` (live intent/plan display + **Approve & Execute** / **Reject** workflow), and `AgentActivityHistoryScreen` in `lib/main.dart` and `MainShellScreen`.
+- Verified end-to-end offline crop inspection task workflow: request → context retrieval → execution plan → user approval → real `FarmingTask` in SQLite → persisted `AgentActivity` / `AgentAction` / `AgentExecutionLog`.
+- Created `docs/AGENT_ARCHITECTURE.md`, `docs/AGENT_CONTRACTS.md`, `docs/MASTER_ORCHESTRATOR.md`, `docs/AGENT_TOOL_REGISTRY.md`, and `docs/AGENT_APPROVAL_SYSTEM.md`.
+
+
+---
+
+## Phase 7: Six Specialized AI Agents (2026-12-23)
+
+### Implemented Specialized Agents & Workflows
+- Created `lib/agents/knowledge/agricultural_rules.dart` with ICAR-referenced crop suitability, rotation, and Waste-to-Wealth safety heuristics.
+- Implemented all 6 specialized agents (`CropIntelligenceAgent`, `WeatherWaterAgent`, `MarketTradeAgent`, `FinanceRiskAgent`, `ResourceSustainabilityAgent`, `FarmOperationsAgent`) under `lib/agents/specialized/` and wired `createPopulatedAgentRegistry()` in `lib/main.dart`.
+- Implemented multi-agent collaboration Workflows A (Weather & Crop Protection), B (Harvest to Waste-to-Wealth), and C (Personalized Daily Farming Plan), passing `WeatherCache` & `upstreamResults` cleanly.
+- Updated `KrishiAiTab` with 8 suggested requests and per-agent evidence, data freshness, and disclaimer rendering.
+- Created all 9 Phase 7 documentation files (`SPECIALIZED_AGENTS.md`, `CROP_INTELLIGENCE_AGENT.md`, `WEATHER_WATER_AGENT.md`, `MARKET_TRADE_AGENT.md`, `FINANCE_RISK_AGENT.md`, `RESOURCE_SUSTAINABILITY_AGENT.md`, `FARM_OPERATIONS_AGENT.md`, `MULTI_AGENT_WORKFLOWS.md`, `AGRICULTURAL_RULE_SOURCES.md`).
+
+
+---
+
+## Phase 8: Machine Learning & Personalized Prediction Engine (2026-12-23)
+
+### Implemented ML Models, Inference & Hybrid Agent Integration
+- Created `ml/` reproducible training & evaluation workspace (`requirements.txt`, `README.md`, `train_crop_recommendation.py`, `train_disease_model.py`).
+- Trained 25-tree Gini Random Forest (`Crop_recommendation.csv`, 2,200 samples, 22 crops) via pure-NumPy CART achieving **99.77% test accuracy** and **0.9977 macro F1**, exported to `assets/models/crop_recommendation/rf_model.json` (177.3 KB) with 100% Python-to-Dart consistency verified on 25 held-out test vectors.
+- Integrated evaluated Apache-2.0 PlantVillage TFLite model (`assets/models/disease/plant_disease_model.tflite`, 11.04 MB, 38 classes, 224x224 RGB `[0,1]`) after diagnosing Windows Application Control (`WinError 4551`) blocking local TensorFlow/Scikit-learn `.pyd` DLLs.
+- Built `lib/core/ml/` (`DiseaseImagePreprocessor`, `DiseaseTfliteService`, `CropRfInferenceService`, `PersonalizedPredictionEngine`), `CropDiseaseDetectionScreen`, and `CropRecommendationScreen`.
+- Integrated ML results into `CropIntelligenceAgent`, `MasterAiOrchestrator`, `OrchestratorController`, `QuickServicesSection`, `KrishiAiTab`, and SQLite `CropDiseaseRecord` (`ml_screening_unverified`).
+- Created all 7 Phase 8 documentation files (`ML_ARCHITECTURE.md`, `ML_DATASETS.md`, `DISEASE_DETECTION_MODEL.md`, `CROP_RECOMMENDATION_MODEL.md`, `MODEL_EVALUATION.md`, `OFFLINE_ML_INFERENCE.md`, `PERSONALIZED_PREDICTION_ENGINE.md`).
+
+
+---
+
+## Phase 9: Marketplaces, Waste-to-Wealth & Dedicated Services (2026-12-23)
+
+- Upgraded SQLite schema to v4 (`DatabaseMigrator._migrateV3ToV4`) for Waste-to-Wealth and Produce Marketplace fields.
+- Implemented `SqliteMarketplaceRepository` and `SqliteServicesRepository` with owner isolation and atomic `SyncQueueItem` writes.
+- Connected `MarketTradeAgent` to `SqliteMarketplaceRepository`, added 6 marketplace tools to `ToolRegistry`, and wired the end-to-end **Waste-to-Wealth** orchestrator workflow (`Harvest -> Agents -> Approval -> SQLite WasteListing`).
+- Built `WasteMarketplaceScreen`, `ProduceMarketplaceScreen`, `FinanceLoansScreen`, `EquipmentAndStorageScreen`, `SchemesAndInsuranceScreen`, `SustainabilityDashboardScreen`, and `MandiAndKnowledgeScreen`, wired into `MarketplaceTab` and `MoreTab`.
+- Created all 10 Phase 9 documentation files.
+
+
+---
+
+## Phase 10: Interactive AI Robot, Multilingual Chatbot & Voice Assistance (2026-12-23)
+
+- Built state-driven `KrishiRobotAvatar` (`CustomPainter`, 11 states, reduced-motion aware).
+- Integrated `speech_to_text ^7.5.0` and `flutter_tts ^4.2.5` via `KrishiVoiceController` (`en-IN`, `hi-IN`, `mr-IN`) + Android `RECORD_AUDIO` & speech/TTS `<queries>`.
+- Added `AppStrings` (English, Hindi, Marathi) and Hindi/Marathi keywords in `DeterministicIntentRouter`.
+- Added `DailyBriefingGenerator` and wired voice/robot controls into `KrishiAiTab`, `MainShellScreen`, and `HomeDashboardTab`.
+
+---
+
+## Phase 11: Live APIs, Cloud Synchronization & Proactive Agent Automation (2026-12-23)
+
+- Created version-controlled Supabase PostgreSQL cloud schema & RLS migration `supabase/migrations/202612230001_phase11_cloud_schema_and_rls.sql` covering user profiles/roles, digital farm/crop/task/finance tables, cross-account marketplaces, and community (pending execution by project owner in Supabase SQL Editor).
+- Upgraded SQLite schema from v4 to v5 (`DatabaseMigrator._migrateV4ToV5`) adding `community_posts` and `community_comments`.
+- Implemented `SyncEngine`, `RemoteSyncAdapter`, `SupabaseRemoteSyncAdapter`, and `SyncStatusScreen` with dependency-ordered pushing, `owner_id` isolation, bounded retries, and conflict detection on critical transactional tables.
+- Implemented `OpenMeteoWeatherProvider` (`WeatherDataProvider`) with SQLite `weather_cache` persistence, offline fallback, `WeatherWaterAgent` injection, and live/cached `_LiveWeatherCard` on `HomeDashboardTab`.
+- Implemented `DataGovMandiPriceProvider` (`MandiPriceProvider`) with explicit `DATA_GOV_API_KEY` handling (never fabricating market prices).
+- Implemented `ProactiveMonitorService` + `NotificationsScreen` (deduplicated alerts for overdue tasks, approaching harvests <= 7 days, and heavy rainfall >= 10 mm) wired to `HomeDashboardTab` and `MoreTab`.
+- Implemented `SqliteCommunityRepository` and `CommunityScreen` with local-first CRUD, comments, reporting, and `Local Draft (Pending Cloud Sync)` indicators.
+- Verified `flutter analyze` (0 issues) and `flutter test` (52/52 passing).
+- Created Phase 11 docs: `SUPABASE_CLOUD_SCHEMA.md`, `ROW_LEVEL_SECURITY.md`, `SYNC_ENGINE.md`, `LIVE_WEATHER_INTEGRATION.md`, `LIVE_MANDI_INTEGRATION.md`, `PROACTIVE_AUTOMATION.md`, and `COMMUNITY_MODULE.md`.
+
+---
+
+## Phase 12: Final Integration, Feature Audit & Release APK (2026-12-23)
+
+- Audited all 28 planned features and Git branches (`feature/app-ui`, `main`).
+- Wired remaining real Phase 5–11 screens (`WasteMarketplaceScreen`, `MandiAndKnowledgeScreen`, `WaterIrrigationScreen`, `FinanceLoansScreen`, `EquipmentAndStorageScreen`, `SchemesAndInsuranceScreen`, `CommunityScreen`, `SustainabilityDashboardScreen`, `AgentActivityHistoryScreen`, `FarmingTasksScreen`) into `QuickServicesSection`, `HomeDashboardTab`, and `MainShellScreen`.
+- Verified live Supabase cloud schema status: `supabase/migrations/202612230001_phase11_cloud_schema_and_rls.sql` has not yet been executed in Supabase SQL Editor (`PGRST205` on `public.farms`).
+- Verified `flutter analyze` (0 issues) and `flutter test` (52/52 passing).
+- Created `docs/FINAL_FEATURE_AUDIT.md` and `docs/HACKATHON_DEMO_GUIDE.md`.
+
+---
+
+## Final UI/UX Redesign & Feature Restructuring (2026-12-24)
+
+- Implemented centralized design tokens (`lib/core/theme/design_tokens.dart`) and updated `AppTheme` (`#16A34A` Primary Green, `#EAF9EF` Light Mint, `#F7F9F8` Background, `#FFFFFF` Cards, `#17251D` / `#718078` Text, `#E6ECE8` Borders, plus dark mode parity).
+- Created `AppFeatureRegistry` (`lib/app/navigation/feature_registry.dart`) enforcing 5 primary tabs (`Home`, `My Farm`, `Community`, `Market`, `More`), 6 Farmer Home `Farm Essentials` cards, and zero duplicate primary features.
+- Redesigned `HomeDashboardTab` (Profile Header with unread bell -> `IllustratedWeatherCard` with CustomPainter landscape + `WeatherForecastScreen` -> 6-card `FarmEssentialsGrid` in exact 2x3 order).
+- Added `FloatingKrishiAiButton` (`"Ask KRISHI AI"`) across all 5 tabs opening `KrishiAiTab`.
+- Consolidated `MyFarmTab`, `CommunityScreen`, `MarketplaceTab` (including `My Transactions`), `MoreTab`, `MyCropsScreen` (`Crop Advisor`), `WasteMarketplaceScreen` (`Waste to Value`), and created `KnowledgeHubScreen` (6 categories + search).
+- Created `FINAL_NAVIGATION_ARCHITECTURE.md`, `FEATURE_CONSOLIDATION_MAP.md`, `UI_DESIGN_SYSTEM.md`, `KNOWLEDGE_HUB.md`, and `PROACTIVE_NOTIFICATION_MATRIX.md`.
+
+---
+
+## Phase B & Phase C: Core Repairs, Ollama + FastAPI Llama Bridge & 5 Workflows (2026-12-24)
+
+- Reconciled Phase A audit counts (`16` locally verified, `19` partially working, `1` external dependency blocked, `3` not yet verified = `39` total) in `docs/GROUND_REALITY_AUDIT.md`.
+- Repaired `Buyer Requirements` tab focus (`ProduceMarketplaceScreen.initialTabIndex`) and implemented genuine `WorkerHiringScreen` (`lib/features/marketplace/presentation/screens/worker_hiring_screen.dart`) backed by SQLite `worker_profiles` + `marketplace_requests`.
+- Installed Ollama `0.40.25` with `OLLAMA_MODELS=C:\Users\darsh\.ollama\models` and pulled `llama3.2:3b` (2.0 GB).
+- Implemented authenticated FastAPI bridge (`backend/app/main.py`, `/health`, `/ai/understand`, `/ai/synthesize`, allowlist validation, `4/4` pytest passing).
+- Implemented `LlamaGatewayService`, `ConversationSessionMemory`, `AiNavigationService`, `get_live_weather_forecast` & `read_monthly_expenses` tools, and wired the 5 end-to-end workflows + offline fallback into `MasterAiOrchestrator` and `KrishiVoiceOverlaySheet` (`flutter analyze`: 0 issues; `flutter test`: 58/58 passing).
+
+---
+
+## Goal-Driven Autonomous Multi-Agent Upgrade (KRISHI-LLM) (2026-12-24)
+
+- Added `backend/app/schemas/goal.py`, `backend/app/services/goal_planner_service.py`, and authenticated `POST /ai/plan_goal` + `POST /ai/replan_goal` routes in `backend/app/routes/chat.py`, supporting general agricultural Q&A (`is_general_question: true`), 1–4 dependency-ordered steps, allowlisted agents/tools/routes, and farmer-friendly language without technical jargon.
+- Extended `ConversationSessionMemory` (`lib/agents/orchestrator/conversation_memory.dart`) with owner-scoped `factsFor(ownerId)` and `saveFarmerFact(ownerId, fact)`.
+- Extended `LlamaGatewayService` (`lib/agents/llm/llama_gateway_service.dart`) with `GoalStepProposal`, `GoalPlanResult`, `planGoal(...)`, and `replanGoal(...)`.
+- Upgraded `MasterAiOrchestrator._handleViaLlama` (`lib/agents/orchestrator/master_ai_orchestrator.dart`) to run the goal-driven lifecycle (objective understanding -> farmer memory & farm context retrieval -> general Q&A / allowlisted navigation / dependency-ordered multi-step tool execution -> bounded 1x replanning on tool failure -> `ApprovalManager` confirmation gating -> grounded synthesis), keeping `DeterministicIntentRouter` as the offline fallback.
+- Verified backend `pytest` (`5/5` passing), `flutter analyze` (`0` issues), `flutter test` (`58/58` passing), and live `llama3.2:3b` `/ai/plan_goal` smoke tests for both general agricultural Q&A (`24,263 ms`) and 4-step weather/irrigation planning (`21,810 ms`).
+- Physical device check: `flutter devices` reported `Device RZGL42EA4AR is not authorized` (USB debugging authorization dialog pending on device).

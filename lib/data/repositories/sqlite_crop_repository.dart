@@ -4,14 +4,39 @@ import '../models/crop_model.dart';
 import 'repository_contracts.dart';
 import 'sqlite_base_repository.dart';
 
-/// SQLite implementation of [CropRepository] covering crop records, disease
-/// observations, and treatments.
+/// SQLite implementation of [CropRepository] covering crop records, growth
+/// observations, disease observations, treatments, and harvest records.
 class SqliteCropRepository extends SqliteBaseRepository
     implements CropRepository {
   const SqliteCropRepository(super.databaseService);
 
+  Future<void> _verifyFarmAndPlotOwnership(CropRecord record) async {
+    final Map<String, Object?>? farmRow = await findRowByIdScoped(
+      table: DbTables.farms,
+      id: record.farmId,
+      ownerId: record.ownerId,
+    );
+    if (farmRow == null) {
+      throw const AppDatabaseException(
+        'Farm not found for authenticated owner.',
+      );
+    }
+    final Map<String, Object?>? plotRow = await findRowByIdScoped(
+      table: DbTables.farmPlots,
+      id: record.plotId,
+      ownerId: record.ownerId,
+    );
+    if (plotRow == null || plotRow['farm_id'] != record.farmId) {
+      throw const AppDatabaseException(
+        'Plot does not belong to the selected farm and owner.',
+      );
+    }
+  }
+
   @override
   Future<CropRecord> createCropRecord(CropRecord record) async {
+    record.validate();
+    await _verifyFarmAndPlotOwnership(record);
     await insertWithSync(table: DbTables.cropRecords, entity: record);
     return record;
   }
@@ -89,6 +114,8 @@ class SqliteCropRepository extends SqliteBaseRepository
 
   @override
   Future<CropRecord> updateCropRecord(CropRecord record) async {
+    record.validate();
+    await _verifyFarmAndPlotOwnership(record);
     final int updated = await updateWithSync(
       table: DbTables.cropRecords,
       entity: record,
@@ -155,5 +182,57 @@ class SqliteCropRepository extends SqliteBaseRepository
       orderBy: 'applied_at DESC',
     );
     return rows.map(CropTreatmentRecord.fromMap).toList();
+  }
+
+  @override
+  Future<CropGrowthRecord> addGrowthRecord(CropGrowthRecord record) async {
+    await insertWithSync(table: DbTables.cropGrowthRecords, entity: record);
+    return record;
+  }
+
+  @override
+  Future<List<CropGrowthRecord>> listGrowthRecordsForCrop(
+    String cropRecordId, {
+    required String ownerId,
+  }) async {
+    final List<Map<String, Object?>> rows = await queryRowsScoped(
+      table: DbTables.cropGrowthRecords,
+      ownerId: ownerId,
+      extraWhere: 'crop_record_id = ?',
+      extraArgs: <Object?>[cropRecordId],
+      orderBy: 'observed_at DESC',
+    );
+    return rows.map(CropGrowthRecord.fromMap).toList();
+  }
+
+  @override
+  Future<HarvestRecord> addHarvestRecord(HarvestRecord record) async {
+    await insertWithSync(table: DbTables.harvestRecords, entity: record);
+    return record;
+  }
+
+  @override
+  Future<List<HarvestRecord>> listHarvestsForCrop(
+    String cropRecordId, {
+    required String ownerId,
+  }) async {
+    final List<Map<String, Object?>> rows = await queryRowsScoped(
+      table: DbTables.harvestRecords,
+      ownerId: ownerId,
+      extraWhere: 'crop_record_id = ?',
+      extraArgs: <Object?>[cropRecordId],
+      orderBy: 'harvested_at DESC',
+    );
+    return rows.map(HarvestRecord.fromMap).toList();
+  }
+
+  @override
+  Future<List<HarvestRecord>> listHarvestsByOwner(String ownerId) async {
+    final List<Map<String, Object?>> rows = await queryRowsScoped(
+      table: DbTables.harvestRecords,
+      ownerId: ownerId,
+      orderBy: 'harvested_at DESC',
+    );
+    return rows.map(HarvestRecord.fromMap).toList();
   }
 }

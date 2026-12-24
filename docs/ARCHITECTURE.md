@@ -114,3 +114,51 @@ All agents share the Digital Farm Profile and communicate via standardized `Agen
 - **Explicit Staleness:** Cached external feeds (mandi prices, weather forecasts) store sync timestamps and render stale-data warnings when offline or expired.
 - **Deferred Mutations:** Marketplace/task/profile updates created offline enter a local queue and synchronize with Supabase PostgreSQL / FastAPI when connectivity returns.
 - **Background Execution:** Android WorkManager triggers periodic sync, irrigation/task reminders, and proactive alerts.
+
+
+---
+
+## Phase 5 Additions (Digital Farm Profile & Crop Management)
+
+- Added `lib/core/utils/area_converter.dart` for `acre`/`hectare`/`sqm`/`guntha` unit normalization.
+- Added `lib/agents/services/farm_context_service.dart` (`FarmContextService` + `DigitalFarmContextBundle`) as the UI-independent bridge between SQLite farm/crop/task/finance repositories and Archana's Master AI Orchestrator.
+- Expanded `lib/features/farm/`, `lib/features/crop/`, and `lib/features/tasks/` with full offline-first CRUD screens (`MyFarmTab`, `FarmFormScreen`, `FarmDetailScreen`, `SoilProfileScreen`, `WaterIrrigationScreen`, `MyCropsScreen`, `CropFormScreen`, `CropDetailScreen`, `FarmingTasksScreen`).
+
+
+---
+
+## Phase 6 Additions (Master AI Orchestrator)
+
+- Implemented `lib/agents/orchestrator/` (`MasterAiOrchestrator`, `AgentRegistry`, `DeterministicIntentRouter`, `AgriculturalEventProcessor`, `ExecutionPlanner`, `ToolRegistry`/`ToolExecutor`, `ApprovalManager`, `RecommendationConflictResolver`, `ExecutionHistoryService`).
+- Added `AgentExecutionLog`, `SqliteAgentAuditRepository`, `SqliteNotificationRepository`, and `SqliteWeatherCacheRepository` using existing SQLite v3 tables.
+- Connected `OrchestratorController`, `KrishiAiTab`, and `AgentActivityHistoryScreen` in `lib/features/ai_companion/` and `lib/main.dart`.
+
+
+---
+
+## Phase 7 Additions (Six Specialized AI Agents)
+
+- Added `lib/agents/knowledge/agricultural_rules.dart` (documented ICAR-referenced crop suitability, rotation, and Waste-to-Wealth safety heuristics).
+- Implemented all 6 specialized agents under `lib/agents/specialized/` (`CropIntelligenceAgent`, `WeatherWaterAgent`, `MarketTradeAgent`, `FinanceRiskAgent`, `ResourceSustainabilityAgent`, `FarmOperationsAgent`) and `createPopulatedAgentRegistry()`.
+- Wired Workflows A, B, and C in `MasterAiOrchestrator` & `DeterministicIntentRouter`, and displayed collaborating agent evidence, freshness, and disclaimers in `KrishiAiTab`.
+
+
+---
+
+## Phase 8 Additions (Machine Learning & Personalized Prediction Engine)
+
+- Added `lib/core/ml/` (`DiseaseImagePreprocessor`, `DiseaseTfliteService`, `CropRfInferenceService`, `PersonalizedPredictionEngine`, `ml_prediction_models.dart`).
+- Bundled offline models in `assets/models/disease/` and `assets/models/crop_recommendation/`.
+- Added `CropDiseaseDetectionScreen` and `CropRecommendationScreen` under `lib/features/crop/presentation/screens/`, wired to `QuickServicesSection` and `KrishiAiTab`.
+- Extended `CropIntelligenceAgent`, `MasterAiOrchestrator`, and `OrchestratorController` with `submitDiseaseWorkflow(...)` for end-to-end ML-to-task execution.
+
+
+---
+
+## Phase 9 Additions (Marketplaces, Waste-to-Wealth & Dedicated Services)
+
+- Extended SQLite schema to v4 (`_migrateV3ToV4`) for `waste_listings` and `produce_listings` fields.
+- Added `ProduceListing`, `BuyerRequirement`, `EquipmentListing`, `ColdStorageListing`, `MarketplaceRequest`, `LoanRecord`, `InsuranceRecord`, `GovernmentScheme`, `MandiPriceCache`.
+- Implemented `SqliteMarketplaceRepository` and `SqliteServicesRepository`.
+- Added marketplace tools (`create_waste_listing_draft`, `create_produce_listing_draft`, `read_*`) and end-to-end Waste-to-Wealth approval workflow in `MasterAiOrchestrator` and `MarketTradeAgent`.
+- Built `WasteMarketplaceScreen`, `ProduceMarketplaceScreen`, `FinanceLoansScreen`, `EquipmentAndStorageScreen`, `SchemesAndInsuranceScreen`, `SustainabilityDashboardScreen`, and `MandiAndKnowledgeScreen`.

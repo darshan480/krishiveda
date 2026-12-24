@@ -1,6 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models/user_role.dart';
+import '../../core/services/open_meteo_weather_provider.dart';
+import '../../core/services/proactive_monitor_service.dart';
+import '../../core/sync/sync_engine.dart';
+import '../../data/repositories/repository_contracts.dart';
+import '../../data/repositories/sqlite_marketplace_repository.dart';
+import '../../data/repositories/sqlite_notification_repository.dart';
+import '../../data/repositories/sqlite_services_repository.dart';
+import '../../features/community/data/community_repository.dart';
+import '../../features/ai_companion/presentation/orchestrator_controller.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/authentication_guard.dart';
 import '../../features/auth/presentation/screens/authenticated_placeholder_screen.dart';
@@ -10,6 +19,7 @@ import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/auth/presentation/screens/welcome_screen.dart';
+import '../../features/home/presentation/dashboard_controller.dart';
 import '../../features/launch/presentation/launch_screen.dart';
 import '../../features/profile/presentation/profile_controller.dart';
 import '../../features/profile/presentation/screens/authenticated_landing_screen.dart';
@@ -18,6 +28,7 @@ import '../../features/profile/presentation/screens/my_profile_screen.dart';
 import '../../features/profile/presentation/screens/profile_setup_screen.dart';
 import '../../features/profile/presentation/screens/role_selection_screen.dart';
 import '../../features/profile/presentation/screens/settings_screen.dart';
+import '../../features/shell/presentation/main_shell_screen.dart';
 
 /// Centralized route names and authentication-aware navigation generator.
 abstract final class AppRoutes {
@@ -70,6 +81,16 @@ abstract final class AppRoutes {
     RouteSettings routeSettings, {
     AuthController? authController,
     ProfileController? profileController,
+    DashboardController? dashboardController,
+    OrchestratorController? orchestratorController,
+    SqliteMarketplaceRepository? marketplaceRepository,
+    FinanceRepository? financeRepository,
+    SqliteServicesRepository? servicesRepository,
+    SyncEngine? syncEngine,
+    SqliteNotificationRepository? notificationRepository,
+    ProactiveMonitorService? proactiveMonitorService,
+    SqliteCommunityRepository? communityRepository,
+    OpenMeteoWeatherProvider? weatherProvider,
   }) {
     if (authController == null) {
       return MaterialPageRoute<void>(
@@ -170,10 +191,25 @@ abstract final class AppRoutes {
                 ? AuthenticatedPlaceholderScreen(
                     authController: authController,
                   )
-                : AuthenticatedLandingScreen(
-                    authController: authController,
-                    profileController: profileController,
-                  ),
+                : dashboardController != null
+                    ? MainShellScreen(
+                        authController: authController,
+                        profileController: profileController,
+                        dashboardController: dashboardController,
+                        orchestratorController: orchestratorController,
+                        marketplaceRepository: marketplaceRepository,
+                        financeRepository: financeRepository,
+                        servicesRepository: servicesRepository,
+                        syncEngine: syncEngine,
+                        notificationRepository: notificationRepository,
+                        proactiveMonitorService: proactiveMonitorService,
+                        communityRepository: communityRepository,
+                        weatherProvider: weatherProvider,
+                      )
+                    : AuthenticatedLandingScreen(
+                        authController: authController,
+                        profileController: profileController,
+                      ),
           ),
         );
       case launch:

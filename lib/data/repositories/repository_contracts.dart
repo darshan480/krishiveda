@@ -104,6 +104,36 @@ abstract interface class CropRepository {
     String cropRecordId, {
     required String ownerId,
   });
+  Future<CropGrowthRecord> addGrowthRecord(CropGrowthRecord record);
+  Future<List<CropGrowthRecord>> listGrowthRecordsForCrop(
+    String cropRecordId, {
+    required String ownerId,
+  });
+  Future<HarvestRecord> addHarvestRecord(HarvestRecord record);
+  Future<List<HarvestRecord>> listHarvestsForCrop(
+    String cropRecordId, {
+    required String ownerId,
+  });
+  Future<List<HarvestRecord>> listHarvestsByOwner(String ownerId);
+}
+
+/// Contract for soil profiles, water sources, and irrigation profiles.
+abstract interface class SoilAndWaterRepository {
+  Future<SoilProfile> saveSoilProfile(SoilProfile profile);
+  Future<List<SoilProfile>> listSoilProfilesByFarm(
+    String farmId, {
+    required String ownerId,
+  });
+  Future<WaterSource> saveWaterSource(WaterSource source);
+  Future<List<WaterSource>> listWaterSourcesByFarm(
+    String farmId, {
+    required String ownerId,
+  });
+  Future<IrrigationProfile> saveIrrigationProfile(IrrigationProfile profile);
+  Future<List<IrrigationProfile>> listIrrigationProfilesByFarm(
+    String farmId, {
+    required String ownerId,
+  });
 }
 
 /// Contract for precision-safe expense and income persistence (INR paise).
