@@ -118,6 +118,41 @@ class MasterAiOrchestrator {
         await intentRouter.classify(requestText);
 
     if (intentResult.isUnknown) {
+      final DigitalFarmContextBundle offlineBundle =
+          await farmContextService.buildContext(
+        userId: userId,
+        activeRoleId: activeRoleId,
+        isOffline: isOffline,
+        farmId: farmId,
+        localeCode: localeCode,
+      );
+      final String? greetingOrFaq = _buildLocalizedOfflineFallback(
+        requestText: requestText,
+        localeCode: localeCode,
+        bundle: offlineBundle,
+        llamaUnavailable: !isOffline && llamaGateway != null,
+      );
+      if (greetingOrFaq != null) {
+        final ExecutionPlan fallbackPlan = ExecutionPlan(
+          userId: userId,
+          farmId: offlineBundle.agentContext.farmContext?.farmId ?? farmId,
+          requestText: requestText,
+          intentResult: intentResult,
+          selectedAgents: const <AgentDomain>[],
+          steps: <ExecutionStep>[],
+          status: ExecutionStatus.completed,
+          completedAt: DateTime.now().toUtc(),
+        );
+        return OrchestrationResponse(
+          plan: fallbackPlan,
+          summary: greetingOrFaq,
+          agentResults: const <AgentResult>[],
+          conflictNotes: const <ConflictResolutionNote>[],
+          missingDataFields: offlineBundle.missingDataFields,
+          isOfflineGenerated: true,
+        );
+      }
+
       final ExecutionPlan emptyPlan = ExecutionPlan(
         userId: userId,
         farmId: farmId,
@@ -621,6 +656,8 @@ class MasterAiOrchestrator {
     final Map<String, Object?> contextSummary = <String, Object?>{
       'farm_name': bundle.agentContext.farmContext?.farmName,
       'farm_location': bundle.agentContext.farmContext?.locationName,
+      'soil_type': bundle.agentContext.farmContext?.soilType,
+      'water_source': bundle.agentContext.farmContext?.primaryWaterSource,
       'active_crops': bundle.activeCrops
           .map(
             (CropRecord c) => <String, Object?>{
@@ -655,12 +692,16 @@ class MasterAiOrchestrator {
       switch (agentId) {
         case 'crop_intelligence':
           return AgentDomain.cropIntelligence;
+        case 'weather_water':
         case 'weather_and_water':
           return AgentDomain.weatherAndWater;
+        case 'market_trade':
         case 'market_and_trade':
           return AgentDomain.marketAndTrade;
+        case 'finance_risk':
         case 'finance_and_risk':
           return AgentDomain.financeAndRisk;
+        case 'resource_sustainability':
         case 'resource_and_sustainability':
           return AgentDomain.resourceAndSustainability;
         case 'farm_operations':
@@ -939,5 +980,55 @@ class MasterAiOrchestrator {
       activity: activity,
       usedLlama: true,
     );
+  }
+
+  String? _buildLocalizedOfflineFallback({
+    required String requestText,
+    required String localeCode,
+    required DigitalFarmContextBundle bundle,
+    required bool llamaUnavailable,
+  }) {
+    final String q = requestText.trim().toLowerCase();
+    final bool isGreeting = RegExp(
+      r'^(hi|hello|hey|namaste|namaskar|good\s+(morning|afternoon|evening)|hlo|kaise\s+ho|kasa\s+ahes|नमस्ते|नमस्कार|हॅलो|हेलो)\b',
+    ).hasMatch(q) || q.contains('who are you') || q.contains('what can you do') || q.contains('help');
+
+    final String farmName = bundle.agentContext.farmContext?.farmName ?? '';
+    final String cropNames =
+        bundle.activeCrops.map((CropRecord c) => c.cropName).take(3).join(', ');
+    final String contextNote = cropNames.isNotEmpty
+        ? ' ($farmName: $cropNames)'
+        : (farmName.isNotEmpty ? ' ($farmName)' : '');
+
+    final String modePrefix = llamaUnavailable
+        ? (localeCode == 'hi'
+            ? '[ऑफ़लाइन/स्थानीय सहायक — Llama सर्वर अनुपलब्ध] '
+            : localeCode == 'mr'
+                ? '[ऑफलाइन/स्थानिक सहाय्यक — Llama सर्व्हर उपलब्ध नाही] '
+                : '[Local Fallback — Llama AI server unreachable] ')
+        : (localeCode == 'hi'
+            ? '[ऑफ़लाइन सहायक] '
+            : localeCode == 'mr'
+                ? '[ऑफलाइन सहाय्यक] '
+                : '[Offline Assistant] ');
+
+    if (isGreeting) {
+      if (localeCode == 'hi') {
+        return '$modePrefixनमस्ते! मैं कृषी AI हूँ$contextNote। आप मुझसे अपनी फसल, सिंचाई, मौसम, मंडी भाव, फसल रोग या कृषि अपशिष्ट से कमाई के बारे में पूछ सकते हैं।';
+      }
+      if (localeCode == 'mr') {
+        return '$modePrefixनमस्कार! मी कृषी AI आहे$contextNote. तुम्ही मला तुमची पिके, सिंचन, हवामान, बाजारभाव, पीक रोग किंवा कृषी कचऱ्यापासून उत्पन्न याबद्दल विचारू शकता.';
+      }
+      return '${modePrefix}Hello! I am KRISHI AI$contextNote. Ask me about your crops, irrigation, weather, mandi prices, crop disease, or turning farm waste into value.';
+    }
+
+    // Basic FAQ fallback when Llama is unreachable so farmers get honest guidance.
+    if (localeCode == 'hi') {
+      return '$modePrefixमैं अभी केवल स्थानीय कृषि नियमों से उत्तर दे सकता हूँ$contextNote। कृपया फसल, सिंचाई, मौसम, मंडी भाव, सरकारी योजना, या खर्च के बारे में स्पष्ट पूछें।';
+    }
+    if (localeCode == 'mr') {
+      return '$modePrefixसध्या मी फक्त स्थानिक कृषी नियमांमधून मदत करू शकतो$contextNote. कृपया पिके, सिंचन, हवामान, बाजारभाव, योजना किंवा खर्चाबद्दल स्पष्ट विचारा.';
+    }
+    return '${modePrefix}I could not reach the Llama AI server$contextNote. Offline, I can still help with your farm tasks, crop records, irrigation checks, expenses, or waste listings—try asking specifically about one of those.';
   }
 }

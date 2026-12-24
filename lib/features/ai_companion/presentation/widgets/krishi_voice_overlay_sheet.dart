@@ -108,6 +108,8 @@ class _KrishiVoiceOverlaySheetState extends State<KrishiVoiceOverlaySheet> {
 
   Future<void> _submitQuery(String query) async {
     if (_isSubmitting || query.trim().isEmpty) return;
+    _voice.setLanguageCode(widget.profileController.state.locale.languageCode);
+    _voice.setOfflineMode(widget.authController.state.isOfflineSession);
 
     await _voice.stopListening();
     setState(() {

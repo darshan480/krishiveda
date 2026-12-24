@@ -100,18 +100,26 @@ class DataGovMandiPriceProvider implements MandiPriceProvider {
       if (liveResult.success &&
           liveResult.prices.isEmpty &&
           ((district != null && district.trim().isNotEmpty) ||
-              (market != null && market.trim().isNotEmpty))) {
-        final MandiFetchResult expanded = await _fetchViaBackend(
-          commodity: commodity,
-          state: state,
-        );
+              (market != null && market.trim().isNotEmpty) ||
+              (state != null && state.trim().isNotEmpty))) {
+        MandiFetchResult expanded = state != null && state.trim().isNotEmpty
+            ? await _fetchViaBackend(commodity: commodity, state: state)
+            : const MandiFetchResult(success: false, prices: <MandiPriceCache>[]);
+        if (!expanded.success || expanded.prices.isEmpty) {
+          expanded = await _fetchViaBackend(commodity: commodity);
+        }
+        if ((!expanded.success || expanded.prices.isEmpty) &&
+            commodity != null &&
+            commodity.trim().isNotEmpty) {
+          expanded = await _fetchViaBackend();
+        }
         if (expanded.success && expanded.prices.isNotEmpty) {
           liveResult = MandiFetchResult(
             success: true,
             prices: expanded.prices,
             expandedRegion: true,
             message:
-                'No local records in ${market ?? district}; showing verified ${state ?? 'regional'} markets.',
+                'Showing latest verified AGMARKNET markets.',
           );
         }
       }

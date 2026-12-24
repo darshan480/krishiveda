@@ -91,6 +91,157 @@ class _HomeDashboardTabState extends State<HomeDashboardTab> {
     return strings.goodEvening;
   }
 
+  Future<void> _showSetLocationDialog(
+    Farm? selectedFarm,
+    UserModel? user,
+  ) async {
+    final String? uid = user?.id ?? widget.authController.state.activeUserId;
+    if (uid == null) return;
+
+    const List<(String, String, double, double)> presets =
+        <(String, String, double, double)>[
+      ('Pune', 'Maharashtra', 18.5204, 73.8567),
+      ('Nashik', 'Maharashtra', 19.9975, 73.7898),
+      ('Nagpur', 'Maharashtra', 21.1458, 79.0882),
+      ('Kolhapur', 'Maharashtra', 16.7050, 74.2433),
+      ('Satara', 'Maharashtra', 17.6805, 74.0183),
+      ('Jalgaon', 'Maharashtra', 21.0077, 75.5626),
+    ];
+
+    final TextEditingController locCtrl = TextEditingController(
+      text: selectedFarm?.locationName ?? user?.villageOrCity ?? 'Pune',
+    );
+    final TextEditingController latCtrl = TextEditingController(
+      text: selectedFarm?.latitude?.toStringAsFixed(4) ?? '18.5204',
+    );
+    final TextEditingController lngCtrl = TextEditingController(
+      text: selectedFarm?.longitude?.toStringAsFixed(4) ?? '73.8567',
+    );
+    String? district = selectedFarm?.district ?? user?.district ?? 'Pune';
+    String? stateName = selectedFarm?.state ?? user?.state ?? 'Maharashtra';
+
+    final bool? saved = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('Set Farm Location'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Text(
+                'Quick Select Agricultural Hub:',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: presets.map((p) {
+                  return ActionChip(
+                    label: Text(p.$1),
+                    onPressed: () {
+                      locCtrl.text = p.$1;
+                      district = p.$1;
+                      stateName = p.$2;
+                      latCtrl.text = p.$3.toStringAsFixed(4);
+                      lngCtrl.text = p.$4.toStringAsFixed(4);
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: locCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Village / City / Farm Location *',
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      controller: latCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: const InputDecoration(labelText: 'Latitude *'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: lngCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: const InputDecoration(labelText: 'Longitude *'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final double? lat = double.tryParse(latCtrl.text.trim());
+              final double? lng = double.tryParse(lngCtrl.text.trim());
+              final String loc = locCtrl.text.trim();
+              if (loc.isEmpty ||
+                  lat == null ||
+                  lng == null ||
+                  lat < -90 ||
+                  lat > 90 ||
+                  lng < -180 ||
+                  lng > 180) {
+                return;
+              }
+              if (selectedFarm != null) {
+                await widget.dashboardController.farmRepository.updateFarm(
+                  selectedFarm.copyWith(
+                    locationName: loc,
+                    district: district,
+                    state: stateName,
+                    latitude: lat,
+                    longitude: lng,
+                  ),
+                );
+              } else {
+                await widget.dashboardController.farmRepository.createFarm(
+                  Farm(
+                    ownerId: uid,
+                    name: 'My Farm',
+                    locationName: loc,
+                    district: district,
+                    state: stateName,
+                    latitude: lat,
+                    longitude: lng,
+                    totalArea: 2.0,
+                  ),
+                );
+              }
+              if (ctx.mounted) Navigator.of(ctx).pop(true);
+            },
+            child: const Text('Save & Load Weather'),
+          ),
+        ],
+      ),
+    );
+
+    if (saved == true && mounted) {
+      await widget.dashboardController.loadDashboardData();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppStrings strings = AppStrings.of(context);
@@ -137,7 +288,7 @@ class _HomeDashboardTabState extends State<HomeDashboardTab> {
                 locationLabel: locationLabel,
                 weatherProvider: widget.weatherProvider,
                 ownerId: user?.id,
-                onSetLocation: () => widget.onNavigateTab(1),
+                onSetLocation: () => _showSetLocationDialog(selectedFarm, user),
               ),
               const SizedBox(height: 14),
               HomeMandiTicker(

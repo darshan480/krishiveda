@@ -106,7 +106,7 @@ class LlamaGatewayService {
   LlamaGatewayService({
     String? baseUrl,
     String? apiToken,
-    this.timeout = const Duration(seconds: 25),
+    this.timeout = const Duration(seconds: 100),
   })  : baseUrl = (baseUrl ??
                 const String.fromEnvironment(
                   'AI_BACKEND_URL',

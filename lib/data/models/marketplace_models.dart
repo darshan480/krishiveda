@@ -225,6 +225,30 @@ class EquipmentListing extends SyncableEntity {
   final String? locationName;
   final bool isAvailable;
 
+  EquipmentListing copyWith({
+    String? equipmentName,
+    String? category,
+    int? hourlyRatePaise,
+    String? locationName,
+    bool? isAvailable,
+  }) {
+    return EquipmentListing(
+      id: id,
+      ownerId: ownerId,
+      equipmentName: equipmentName ?? this.equipmentName,
+      category: category ?? this.category,
+      hourlyRatePaise: hourlyRatePaise ?? this.hourlyRatePaise,
+      locationName: locationName ?? this.locationName,
+      isAvailable: isAvailable ?? this.isAvailable,
+      syncStatus: syncStatus,
+      lastSyncedAt: lastSyncedAt,
+      version: version,
+      isDeleted: isDeleted,
+      createdAt: createdAt,
+      updatedAt: DateTime.now().toUtc(),
+    );
+  }
+
   @override
   void validate() {
     validateCommon();
