@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:sqflite/sqflite.dart';
 
 import '../../core/database/database_constants.dart';
@@ -13,12 +15,14 @@ import '../../data/models/marketplace_models.dart';
 import '../../data/models/service_models.dart';
 import '../../data/models/supporting_models.dart';
 import '../../data/models/task_model.dart';
+import '../../data/models/user_model.dart';
 import '../../data/repositories/repository_contracts.dart';
 import '../../data/repositories/sqlite_agent_audit_repository.dart';
 import '../../data/repositories/sqlite_marketplace_repository.dart';
 import '../../data/repositories/sqlite_notification_repository.dart';
 import '../../data/repositories/sqlite_services_repository.dart';
 import '../../data/repositories/sqlite_weather_cache_repository.dart';
+import 'conversation_memory.dart';
 
 /// Consequence classification for orchestrator tools.
 enum ToolRiskLevel {
@@ -142,6 +146,8 @@ ToolRegistry createDefaultToolRegistry({
   OpenMeteoWeatherProvider? weatherProvider,
   SqliteServicesRepository? servicesRepository,
   SoilAndWaterRepository? soilAndWaterRepository,
+  UserRepository? userRepository,
+  ConversationSessionMemory? sessionMemory,
 }) {
   final ToolRegistry registry = ToolRegistry();
   registry
@@ -160,19 +166,34 @@ ToolRegistry createDefaultToolRegistry({
     )
     ..register(_ReadFinancialSummaryTool(financeRepository))
     ..register(_ReadMonthlyExpensesTool(financeRepository))
+    ..register(const _CalculateEmiTool())
+    ..register(const _GoBackTool())
+    ..register(const _TtsSpeakTool())
     ..register(_RecordRecommendationTool(agentAuditRepository))
     ..register(_RecordAgentActivityTool(agentActivityRepository))
     ..register(_CreateNotificationEventTool(notificationRepository));
 
+  if (sessionMemory != null) {
+    registry
+      ..register(_ConversationMemoryReadTool(sessionMemory))
+      ..register(_MemoryDeleteTool(sessionMemory));
+  }
+  if (userRepository != null) {
+    registry
+      ..register(_UserPreferenceWriteTool(userRepository))
+      ..register(_ProfileOrFarmUpdateTool(userRepository, farmRepository));
+  }
   if (marketplaceRepository != null) {
     registry
       ..register(_CreateWasteListingDraftTool(marketplaceRepository))
+      ..register(_PublishWasteListingTool(marketplaceRepository))
       ..register(_CreateProduceListingDraftTool(marketplaceRepository))
       ..register(_ReadWasteListingsTool(marketplaceRepository))
       ..register(_ReadBuyerRequirementsTool(marketplaceRepository))
       ..register(_ReadEquipmentListingsTool(marketplaceRepository))
       ..register(_CheckEquipmentAvailabilityTool(marketplaceRepository))
       ..register(_ReadColdStorageListingsTool(marketplaceRepository))
+      ..register(_GetMarketplaceRequestsTool(marketplaceRepository))
       ..register(_MatchBuyersForProduceTool(marketplaceRepository, cropRepository))
       ..register(_FindAvailableWorkersTool(marketplaceRepository))
       ..register(_HireFarmWorkerTool(marketplaceRepository))
@@ -1994,6 +2015,362 @@ class _SendMarketplaceInquiryTool implements AgentTool {
       success: true,
       data: <String, Object?>{'request_id': req.id},
       message: 'Marketplace inquiry sent.',
+    );
+  }
+}
+
+class _CalculateEmiTool implements AgentTool {
+  const _CalculateEmiTool();
+
+  @override
+  String get name => 'calculate_emi';
+  @override
+  String get description =>
+      'Calculates monthly loan EMI under stated principal, annual rate, and tenure assumptions.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final double principal = (args['principal_inr'] as num?)?.toDouble() ?? 0;
+    final double annualRate = (args['annual_rate_pct'] as num?)?.toDouble() ?? 0;
+    final int months = (args['tenure_months'] as num?)?.toInt() ?? 0;
+    if (principal <= 0 || months <= 0) {
+      return ToolResult(
+        toolName: name,
+        success: false,
+        errorMessage: 'Positive principal_inr and tenure_months are required.',
+      );
+    }
+    final double emi;
+    if (annualRate <= 0) {
+      emi = principal / months;
+    } else {
+      final double r = annualRate / 12.0 / 100.0;
+      final double factor = math.pow(1 + r, months).toDouble();
+      emi = (principal * r * factor) / (factor - 1);
+    }
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'principal_inr': principal,
+        'annual_rate_pct': annualRate,
+        'tenure_months': months,
+        'monthly_emi_inr': double.parse(emi.toStringAsFixed(2)),
+        'hypothetical_calculation': true,
+      },
+      message:
+          'Monthly EMI is INR ${emi.toStringAsFixed(2)} for $months months at ${annualRate.toStringAsFixed(1)}% annual rate (hypothetical arithmetic only).',
+    );
+  }
+}
+
+class _ConversationMemoryReadTool implements AgentTool {
+  const _ConversationMemoryReadTool(this._memory);
+  final ConversationSessionMemory _memory;
+
+  @override
+  String get name => 'conversation_memory_read';
+  @override
+  String get description =>
+      'Reads authorized session conversation turns and farmer facts for the current owner.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final List<Map<String, String>> turns = _memory.historyFor(ownerId);
+    final List<String> facts = _memory.factsFor(ownerId);
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'turn_count': turns.length,
+        'turns': turns,
+        'facts': facts,
+      },
+      message: turns.isEmpty && facts.isEmpty
+          ? 'No prior conversation history recorded for this session.'
+          : 'Loaded ${turns.length} conversation turn(s) and ${facts.length} remembered fact(s).',
+    );
+  }
+}
+
+class _MemoryDeleteTool implements AgentTool {
+  const _MemoryDeleteTool(this._memory);
+  final ConversationSessionMemory _memory;
+
+  @override
+  String get name => 'memory_delete';
+  @override
+  String get description =>
+      'Clears session-level conversation memory for the active owner without deleting farm records.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.lowRiskLocal;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    _memory.clearOwner(ownerId);
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: const <String, Object?>{'session_memory_cleared': true},
+      message:
+          'Session conversation memory cleared for your account. Your stored farm and crop records remain intact.',
+    );
+  }
+}
+
+class _UserPreferenceWriteTool implements AgentTool {
+  const _UserPreferenceWriteTool(this._userRepo);
+  final UserRepository _userRepo;
+
+  @override
+  String get name => 'user_preference_write';
+  @override
+  String get description =>
+      'Updates the authenticated user preferred language (en, hi, or mr) in SQLite.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.lowRiskLocal;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String lang =
+        (args['language_code'] ?? args['language'] ?? '').toString().trim().toLowerCase();
+    if (!<String>{'en', 'hi', 'mr'}.contains(lang)) {
+      return ToolResult(
+        toolName: name,
+        success: false,
+        errorMessage: 'Unsupported language_code. Allowed: en, hi, mr.',
+      );
+    }
+    final UserModel? user = await _userRepo.findById(ownerId);
+    if (user == null) {
+      return ToolResult(
+        toolName: name,
+        success: false,
+        errorMessage: 'Authenticated user record not found.',
+      );
+    }
+    final UserModel updated = user.copyWith(preferredLanguage: lang);
+    await _userRepo.updateUser(updated);
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{'preferred_language_code': lang},
+      message: 'Updated preferred language to $lang.',
+    );
+  }
+}
+
+class _ProfileOrFarmUpdateTool implements AgentTool {
+  const _ProfileOrFarmUpdateTool(this._userRepo, this._farmRepo);
+  final UserRepository _userRepo;
+  final FarmRepository _farmRepo;
+
+  @override
+  String get name => 'profile_or_farm_update';
+  @override
+  String get description =>
+      'Updates authenticated user profile or farm details after explicit user confirmation.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.consequential;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String? farmId = args['farm_id'] as String?;
+    final double? totalArea = (args['total_area'] as num?)?.toDouble();
+    final String? district = args['district'] as String?;
+    final String? state = args['state'] as String?;
+
+    if (farmId != null && farmId.trim().isNotEmpty) {
+      final Farm? farm = await _farmRepo.findById(farmId.trim(), ownerId: ownerId);
+      if (farm == null) {
+        return ToolResult(
+          toolName: name,
+          success: false,
+          errorMessage: 'Farm not found in authenticated owner scope.',
+        );
+      }
+      final Farm updated = farm.copyWith(
+        totalArea: totalArea ?? farm.totalArea,
+        district: district ?? farm.district,
+        state: state ?? farm.state,
+      );
+      await _farmRepo.updateFarm(updated);
+      return ToolResult(
+        toolName: name,
+        success: true,
+        data: <String, Object?>{'farm_id': updated.id, 'total_area': updated.totalArea},
+        message: 'Updated farm "${updated.name}".',
+      );
+    }
+
+    final UserModel? user = await _userRepo.findById(ownerId);
+    if (user == null) {
+      return ToolResult(
+        toolName: name,
+        success: false,
+        errorMessage: 'User record not found.',
+      );
+    }
+    final UserModel updated = user.copyWith(
+      district: district ?? user.district,
+      state: state ?? user.state,
+    );
+    await _userRepo.updateUser(updated);
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{'user_id': updated.id},
+      message: 'Updated user profile details.',
+    );
+  }
+}
+
+class _GetMarketplaceRequestsTool implements AgentTool {
+  const _GetMarketplaceRequestsTool(this._marketplaceRepo);
+  final SqliteMarketplaceRepository _marketplaceRepo;
+
+  @override
+  String get name => 'get_marketplace_requests';
+  @override
+  String get description =>
+      'Lists marketplace, equipment, cold storage, and worker hiring requests for the owner.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final List<MarketplaceRequest> reqs =
+        await _marketplaceRepo.listMarketplaceRequestsByOwner(ownerId);
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'count': reqs.length,
+        'requests': reqs.take(10).map((MarketplaceRequest r) => <String, Object?>{
+              'id': r.id,
+              'listing_type': r.listingType,
+              'listing_id': r.listingId,
+              'status': r.status,
+            }).toList(),
+      },
+      message: reqs.isEmpty
+          ? 'No marketplace requests recorded.'
+          : 'Found ${reqs.length} marketplace request(s).',
+    );
+  }
+}
+
+class _PublishWasteListingTool implements AgentTool {
+  const _PublishWasteListingTool(this._marketplaceRepo);
+  final SqliteMarketplaceRepository _marketplaceRepo;
+
+  @override
+  String get name => 'publish_waste_listing';
+  @override
+  String get description =>
+      'Queues a verified waste draft for cloud sync (pending_sync) after explicit approval.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.consequential;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String listingId = (args['listing_id'] ?? '').toString().trim();
+    final List<WasteListing> owned =
+        await _marketplaceRepo.listWasteListingsByOwner(ownerId);
+    final WasteListing? target = listingId.isEmpty
+        ? owned.where((WasteListing w) => w.status == 'draft').firstOrNull
+        : owned.where((WasteListing w) => w.id == listingId).firstOrNull;
+    if (target == null) {
+      return ToolResult(
+        toolName: name,
+        success: false,
+        errorMessage: 'Matching waste draft not found in owner scope.',
+      );
+    }
+    final WasteListing queued = target.copyWith(status: 'pending_sync');
+    await _marketplaceRepo.updateWasteListing(queued);
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{'listing_id': queued.id, 'status': queued.status},
+      message:
+          'Waste listing "${queued.title ?? queued.wasteType}" is queued as pending_sync (awaiting cloud confirmation).',
+    );
+  }
+}
+
+class _GoBackTool implements AgentTool {
+  const _GoBackTool();
+
+  @override
+  String get name => 'go_back';
+  @override
+  String get description =>
+      'Returns one screen back in the app navigation stack while preserving conversation.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: const <String, Object?>{'navigation': 'go_back'},
+      message: 'Returning to the previous screen.',
+    );
+  }
+}
+
+class _TtsSpeakTool implements AgentTool {
+  const _TtsSpeakTool();
+
+  @override
+  String get name => 'tts_speak';
+  @override
+  String get description =>
+      'Requests spoken TTS output in the specified language when supported by device voice.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String locale = (args['locale_code'] ?? args['language'] ?? 'en').toString();
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{'voice_action': 'tts_speak', 'locale_code': locale},
+      message: 'Requested voice playback in $locale.',
     );
   }
 }

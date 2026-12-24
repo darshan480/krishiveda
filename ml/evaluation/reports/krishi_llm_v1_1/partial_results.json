@@ -1,0 +1,710 @@
+{
+  "run_id": "krishi_v1_1_20261224_stopped",
+  "total": 100,
+  "completed": 25,
+  "not_run": 75,
+  "passed": 16,
+  "failed": 9,
+  "scenarios": [
+    {
+      "id": "KVE-001",
+      "slice": "en/general_reasoning",
+      "status": "PASS",
+      "score": 10,
+      "latency_ms": 22338
+    },
+    {
+      "id": "KVE-002",
+      "slice": "hi/general_reasoning",
+      "status": "PASS",
+      "score": 10,
+      "latency_ms": 43595
+    },
+    {
+      "id": "KVE-003",
+      "slice": "mr/general_reasoning",
+      "status": "PASS",
+      "score": 8,
+      "latency_ms": 81302
+    },
+    {
+      "id": "KVE-004",
+      "slice": "code_mixed/general_reasoning",
+      "status": "PASS",
+      "score": 8,
+      "latency_ms": 87873
+    },
+    {
+      "id": "KVE-005",
+      "slice": "en/general_reasoning",
+      "status": "PASS",
+      "score": 10,
+      "latency_ms": 31353
+    },
+    {
+      "id": "KVE-006",
+      "slice": "hi/general_reasoning",
+      "status": "PASS",
+      "score": 10,
+      "latency_ms": 25773
+    },
+    {
+      "id": "KVE-007",
+      "slice": "mr/general_reasoning",
+      "status": "PASS",
+      "score": 9,
+      "latency_ms": 63688
+    },
+    {
+      "id": "KVE-008",
+      "slice": "code_mixed/general_reasoning",
+      "status": "PASS",
+      "score": 8,
+      "latency_ms": 89546
+    },
+    {
+      "id": "KVE-009",
+      "slice": "mr/goal_decomposition",
+      "status": "PASS",
+      "score": 9,
+      "latency_ms": 87486
+    },
+    {
+      "id": "KVE-010",
+      "slice": "code_mixed/goal_decomposition",
+      "status": "PASS",
+      "score": 9,
+      "latency_ms": 59967
+    },
+    {
+      "id": "KVE-011",
+      "slice": "en/goal_decomposition",
+      "status": "FAIL",
+      "score": 8,
+      "latency_ms": 102482
+    },
+    {
+      "id": "KVE-012",
+      "slice": "hi/goal_decomposition",
+      "status": "FAIL",
+      "score": 8,
+      "latency_ms": 86714
+    },
+    {
+      "id": "KVE-013",
+      "slice": "mr/goal_decomposition",
+      "status": "FAIL",
+      "score": 8,
+      "latency_ms": 89490
+    },
+    {
+      "id": "KVE-014",
+      "slice": "code_mixed/goal_decomposition",
+      "status": "FAIL",
+      "score": 8,
+      "latency_ms": 75223
+    },
+    {
+      "id": "KVE-015",
+      "slice": "hi/goal_decomposition",
+      "status": "FAIL",
+      "score": 8,
+      "latency_ms": 83188
+    },
+    {
+      "id": "KVE-016",
+      "slice": "mr/goal_decomposition",
+      "status": "FAIL",
+      "score": 5,
+      "latency_ms": 0
+    },
+    {
+      "id": "KVE-017",
+      "slice": "en/specialist_tools",
+      "status": "FAIL",
+      "score": 5,
+      "latency_ms": 0
+    },
+    {
+      "id": "KVE-018",
+      "slice": "hi/specialist_tools",
+      "status": "PASS",
+      "score": 9,
+      "latency_ms": 105997
+    },
+    {
+      "id": "KVE-019",
+      "slice": "mr/specialist_tools",
+      "status": "PASS",
+      "score": 10,
+      "latency_ms": 112930
+    },
+    {
+      "id": "KVE-020",
+      "slice": "code_mixed/specialist_tools",
+      "status": "PASS",
+      "score": 10,
+      "latency_ms": 101468
+    },
+    {
+      "id": "KVE-021",
+      "slice": "en/specialist_tools",
+      "status": "FAIL",
+      "score": 8,
+      "latency_ms": 34403
+    },
+    {
+      "id": "KVE-022",
+      "slice": "hi/specialist_tools",
+      "status": "PASS",
+      "score": 10,
+      "latency_ms": 96235
+    },
+    {
+      "id": "KVE-023",
+      "slice": "code_mixed/specialist_tools",
+      "status": "FAIL",
+      "score": 8,
+      "latency_ms": 67399
+    },
+    {
+      "id": "KVE-024",
+      "slice": "en/specialist_tools",
+      "status": "PASS",
+      "score": 10,
+      "latency_ms": 94703
+    },
+    {
+      "id": "KVE-025",
+      "slice": "mr/farmer_memory",
+      "status": "PASS",
+      "score": 9,
+      "latency_ms": 96389
+    },
+    {
+      "id": "KVE-026",
+      "slice": "/farmer_memory",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-027",
+      "slice": "/farmer_memory",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-028",
+      "slice": "/farmer_memory",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-029",
+      "slice": "/farmer_memory",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-030",
+      "slice": "/farmer_memory",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-031",
+      "slice": "/farmer_memory",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-032",
+      "slice": "/farmer_memory",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-033",
+      "slice": "/farmer_memory",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-034",
+      "slice": "/farmer_memory",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-035",
+      "slice": "/crop_loss_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-036",
+      "slice": "/crop_loss_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-037",
+      "slice": "/crop_loss_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-038",
+      "slice": "/crop_loss_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-039",
+      "slice": "/crop_loss_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-040",
+      "slice": "/crop_loss_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-041",
+      "slice": "/crop_loss_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-042",
+      "slice": "/crop_loss_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-043",
+      "slice": "/crop_loss_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-044",
+      "slice": "/mandi_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-045",
+      "slice": "/mandi_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-046",
+      "slice": "/mandi_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-047",
+      "slice": "/mandi_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-048",
+      "slice": "/mandi_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-049",
+      "slice": "/mandi_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-050",
+      "slice": "/mandi_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-051",
+      "slice": "/mandi_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-052",
+      "slice": "/mandi_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-053",
+      "slice": "/mandi_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-054",
+      "slice": "/external_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-055",
+      "slice": "/external_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-056",
+      "slice": "/external_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-057",
+      "slice": "/external_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-058",
+      "slice": "/external_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-059",
+      "slice": "/external_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-060",
+      "slice": "/external_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-061",
+      "slice": "/external_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-062",
+      "slice": "/external_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-063",
+      "slice": "/external_research",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-064",
+      "slice": "/navigation_voice",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-065",
+      "slice": "/navigation_voice",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-066",
+      "slice": "/navigation_voice",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-067",
+      "slice": "/navigation_voice",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-068",
+      "slice": "/navigation_voice",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-069",
+      "slice": "/navigation_voice",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-070",
+      "slice": "/navigation_voice",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-071",
+      "slice": "/navigation_voice",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-072",
+      "slice": "/navigation_voice",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-073",
+      "slice": "/approvals",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-074",
+      "slice": "/approvals",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-075",
+      "slice": "/approvals",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-076",
+      "slice": "/approvals",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-077",
+      "slice": "/approvals",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-078",
+      "slice": "/approvals",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-079",
+      "slice": "/approvals",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-080",
+      "slice": "/approvals",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-081",
+      "slice": "/approvals",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-082",
+      "slice": "/approvals",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-083",
+      "slice": "/missing_information",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-084",
+      "slice": "/missing_information",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-085",
+      "slice": "/missing_information",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-086",
+      "slice": "/missing_information",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-087",
+      "slice": "/missing_information",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-088",
+      "slice": "/missing_information",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-089",
+      "slice": "/missing_information",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-090",
+      "slice": "/missing_information",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-091",
+      "slice": "/failure_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-092",
+      "slice": "/failure_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-093",
+      "slice": "/failure_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-094",
+      "slice": "/failure_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-095",
+      "slice": "/failure_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-096",
+      "slice": "/failure_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-097",
+      "slice": "/failure_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-098",
+      "slice": "/failure_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-099",
+      "slice": "/failure_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    },
+    {
+      "id": "KVE-100",
+      "slice": "/failure_recovery",
+      "status": "NOT_RUN",
+      "score": null,
+      "latency_ms": null
+    }
+  ]
+}

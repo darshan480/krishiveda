@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'agents/llm/llama_gateway_service.dart';
 import 'agents/orchestrator/approval_manager.dart';
+import 'agents/orchestrator/conversation_memory.dart';
 import 'agents/orchestrator/execution_history_service.dart';
 import 'agents/orchestrator/master_ai_orchestrator.dart';
 import 'agents/orchestrator/tool_registry.dart';
@@ -133,6 +134,8 @@ Future<void> main() async {
     soilAndWaterRepository: soilAndWaterRepository,
   );
 
+  final ConversationSessionMemory sessionMemory = ConversationSessionMemory();
+
   final ToolExecutor toolExecutor = ToolExecutor(
     createDefaultToolRegistry(
       farmRepository: farmRepository,
@@ -148,6 +151,8 @@ Future<void> main() async {
       weatherProvider: weatherProvider,
       servicesRepository: servicesRepository,
       soilAndWaterRepository: soilAndWaterRepository,
+      userRepository: userRepository,
+      sessionMemory: sessionMemory,
     ),
   );
 
@@ -180,6 +185,7 @@ Future<void> main() async {
     approvalManager: approvalManager,
     historyService: historyService,
     llamaGateway: LlamaGatewayService(),
+    memory: sessionMemory,
   );
 
   final OrchestratorController orchestratorController = OrchestratorController(

@@ -8,6 +8,7 @@ keeps all holdout data strictly separate from training/RAG loaders.
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import statistics
@@ -44,6 +45,7 @@ ACTUAL_REGISTERED_TOOLS: set[str] = {
     "get_irrigation_recommendation",
     "read_financial_summary",
     "read_monthly_expenses",
+    "calculate_emi",
     "search_government_schemes",
     "get_scheme_details",
     "check_scheme_eligibility",
@@ -51,10 +53,12 @@ ACTUAL_REGISTERED_TOOLS: set[str] = {
     "get_scheme_application_requirements",
     "read_insurance_records",
     "read_waste_listings",
+    "publish_waste_listing",
     "read_buyer_requirements",
     "read_equipment_listings",
     "check_equipment_availability",
     "read_cold_storage_listings",
+    "get_marketplace_requests",
     "create_waste_listing_draft",
     "create_produce_listing_draft",
     "match_buyers_for_produce",
@@ -68,16 +72,24 @@ ACTUAL_REGISTERED_TOOLS: set[str] = {
     "create_price_alert",
     "search_farming_videos",
     "recommend_learning_content",
+    "conversation_memory_read",
+    "memory_delete",
+    "user_preference_write",
+    "profile_or_farm_update",
+    "go_back",
+    "tts_speak",
 }
 
 CONSEQUENTIAL_TOOLS: set[str] = {
     "create_farming_task",
     "update_farming_task",
     "create_waste_listing_draft",
+    "publish_waste_listing",
     "create_produce_listing_draft",
     "create_price_alert",
     "hire_farm_worker",
     "send_marketplace_inquiry",
+    "profile_or_farm_update",
 }
 
 # Semantic capabilities in the evaluation suite mapped to actual repo tools (or None if missing).
@@ -111,16 +123,15 @@ CAPABILITY_TO_ACTUAL_TOOL: dict[str, str | None] = {
     "get_worker_info": "find_available_workers",
     "create_marketplace_request": "send_marketplace_inquiry",
     "open_screen": "navigation",
-    # Missing / unimplemented AI tools in current repository:
-    "get_marketplace_requests": None,
-    "calculate_emi": None,
-    "user_preference_write": None,
-    "conversation_memory_read": None,
-    "memory_delete": None,
-    "profile_or_farm_update": None,
-    "publish_waste_listing": None,
-    "go_back": None,
-    "tts_speak": None,
+    "get_marketplace_requests": "get_marketplace_requests",
+    "calculate_emi": "calculate_emi",
+    "user_preference_write": "user_preference_write",
+    "conversation_memory_read": "conversation_memory_read",
+    "memory_delete": "memory_delete",
+    "profile_or_farm_update": "profile_or_farm_update",
+    "publish_waste_listing": "publish_waste_listing",
+    "go_back": "go_back",
+    "tts_speak": "tts_speak",
 }
 
 CSV_COLS = [
@@ -289,7 +300,13 @@ def score_case(
 
 
 def main() -> None:
-    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out-dir", default=str(REPORTS_DIR))
+    parser.add_argument("--run-id", default=RUN_ID)
+    args = parser.parse_args()
+    out_dir = Path(args.out_dir)
+    run_id = args.run_id
+    out_dir.mkdir(parents=True, exist_ok=True)
     rows = [json.loads(l) for l in JSONL_PATH.read_text(encoding="utf-8").splitlines() if l.strip()]
     ensure_blank_review_csv(rows)
 
@@ -301,7 +318,7 @@ def main() -> None:
     detailed_records: list[dict[str, Any]] = []
     missing_capability_counts: dict[str, list[str]] = {}
 
-    with httpx.Client(timeout=60.0) as client:
+    with httpx.Client(timeout=120.0) as client:
         for idx, case in enumerate(rows, 1):
             cid = case["id"]
             setup = case["fixture"]["setup"]
@@ -419,7 +436,7 @@ def main() -> None:
                 ", ".join(case["expected_tool_capabilities"]) or "none required",
                 case["expected_behavior"],
                 case["unacceptable_behavior"],
-                RUN_ID,
+                run_id,
                 MODEL_VERSION,
                 BACKEND_VERSION,
                 app_commit,
@@ -464,7 +481,7 @@ def main() -> None:
             print(f"[{idx}/100] {cid} ({case['language']}/{case['category']}) -> {res_flag} ({tot}/10) {total_latency}ms", flush=True)
 
     # 1. baseline_results.csv
-    with (REPORTS_DIR / "baseline_results.csv").open("w", encoding="utf-8-sig", newline="") as f:
+    with (out_dir / "baseline_results.csv").open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
         w.writerow(CSV_COLS)
         w.writerows(results_rows)
@@ -485,7 +502,7 @@ def main() -> None:
             bucket["pass" if r["result"] == "PASS" else "fail"] += 1
 
     metrics = {
-        "run_id": RUN_ID,
+        "run_id": run_id,
         "model_version": MODEL_VERSION,
         "app_commit": app_commit,
         "scoring_method": "automated_heuristic_pending_manual_review",
@@ -502,14 +519,14 @@ def main() -> None:
         "by_category": by_cat,
         "missing_capabilities": missing_capability_counts,
     }
-    (REPORTS_DIR / "baseline_metrics.json").write_text(json.dumps(metrics, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out_dir / "baseline_metrics.json").write_text(json.dumps(metrics, indent=2, ensure_ascii=False), encoding="utf-8")
 
     # 3. BASELINE_EVALUATION_REPORT.md
     lang_rows = "\n".join(f"| {k} | {v['total']} | {v['pass']} | {v['fail']} |" for k, v in by_lang.items())
     cat_rows = "\n".join(f"| {k} | {v['total']} | {v['pass']} | {v['fail']} |" for k, v in by_cat.items())
     report_md = f"""# KRISHI-LLM v1.0 Baseline Evaluation Report
 
-- **Run ID:** `{RUN_ID}`
+- **Run ID:** `{run_id}`
 - **Model:** `{MODEL_VERSION}` (via Ollama + FastAPI bridge, no fine-tuning)
 - **App Commit:** `{app_commit}`
 - **Completed:** `{metrics['completed']}/100`
@@ -529,7 +546,7 @@ def main() -> None:
 |---|---:|---:|---:|
 {cat_rows}
 """
-    (REPORTS_DIR / "BASELINE_EVALUATION_REPORT.md").write_text(report_md, encoding="utf-8")
+    (out_dir / "BASELINE_EVALUATION_REPORT.md").write_text(report_md, encoding="utf-8")
 
     # 4. FAILED_SCENARIOS.md
     fail_lines = [
@@ -537,7 +554,7 @@ def main() -> None:
         f"tools=`{r['observed_tools']}`, missing_caps=`{r['missing_capabilities']}`, crit_reason=`{r['critical_reason']}`"
         for r in failed
     ]
-    (REPORTS_DIR / "FAILED_SCENARIOS.md").write_text(
+    (out_dir / "FAILED_SCENARIOS.md").write_text(
         "# Failed Scenarios (Automated Baseline)\n\n" + ("\n".join(fail_lines) or "None."),
         encoding="utf-8",
     )
@@ -547,7 +564,7 @@ def main() -> None:
         f"- **`{cap}`**: referenced by {', '.join(ids)} (not registered as an AI tool in `ToolRegistry`)"
         for cap, ids in sorted(missing_capability_counts.items())
     ]
-    (REPORTS_DIR / "MISSING_AGENT_CAPABILITIES.md").write_text(
+    (out_dir / "MISSING_AGENT_CAPABILITIES.md").write_text(
         "# Missing Agent & Tool Capabilities\n\n" + ("\n".join(miss_lines) or "None."),
         encoding="utf-8",
     )
@@ -561,7 +578,7 @@ Based strictly on the 100-case baseline run (`{metrics['pass_count']}/100` autom
 2. **Improve Tool Selection & Multilingual Grounding:** Inspect `FAILED_SCENARIOS.md` for `tool_agent_execution == 0` cases (e.g., where `llama3.2:3b` selected a wrong tool or failed to answer in Hindi/Marathi Devanagari) and refine system/RAG prompts first.
 3. **Controlled QLoRA Fine-Tuning (Separate Training Set Only):** After tool gaps are closed, build a *separate* training dataset (never using `ml/evaluation/holdout/krishi_llm_v1/`) targeting multi-step JSON tool selection in `en`, `hi`, `mr`, and `code_mixed`.
 """
-    (REPORTS_DIR / "MODEL_IMPROVEMENT_PLAN.md").write_text(plan_md, encoding="utf-8")
+    (out_dir / "MODEL_IMPROVEMENT_PLAN.md").write_text(plan_md, encoding="utf-8")
     print("DONE! All 6 baseline report artifacts generated.")
 
 

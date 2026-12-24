@@ -1,12 +1,32 @@
+import asyncio
+import logging
 import time
 from typing import Any
 import httpx
 
 from ..config import settings
 
+logger = logging.getLogger("krishiveda.ollama")
+
 
 class OllamaUnavailableError(RuntimeError):
     """Raised when Ollama cannot be reached or times out."""
+
+
+# Serialize CPU inference so concurrent requests do not thrash CPU threads.
+_INFERENCE_SEMAPHORE = asyncio.Semaphore(1)
+_METRICS: dict[str, Any] = {
+    "queue_waiting": 0,
+    "total_requests": 0,
+    "total_timeouts": 0,
+    "total_errors": 0,
+    "last_latency_ms": 0,
+    "warmed_up": False,
+}
+
+
+def get_ollama_metrics() -> dict[str, Any]:
+    return dict(_METRICS)
 
 
 class OllamaService:
@@ -33,6 +53,26 @@ class OllamaService:
         except Exception:
             return False, []
 
+    async def warmup(self) -> bool:
+        """Pre-loads the model into RAM with minimal token generation."""
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": [{"role": "user", "content": "ok"}],
+            "stream": False,
+            "keep_alive": settings.ollama_keep_alive,
+            "options": {"num_ctx": 512, "num_predict": 1, "temperature": 0.0},
+        }
+        try:
+            async with _INFERENCE_SEMAPHORE:
+                async with httpx.AsyncClient(timeout=20.0) as client:
+                    resp = await client.post(f"{self.base_url}/api/chat", json=payload)
+                    resp.raise_for_status()
+                    _METRICS["warmed_up"] = True
+                    return True
+        except Exception as exc:
+            logger.info("Ollama warmup skipped: %s", exc)
+            return False
+
     async def chat(
         self,
         messages: list[dict[str, str]],
@@ -43,22 +83,53 @@ class OllamaService:
             "model": self.model,
             "messages": messages,
             "stream": False,
-            "options": {"temperature": temperature},
+            "keep_alive": settings.ollama_keep_alive,
+            "options": {
+                "temperature": temperature,
+                "num_ctx": settings.ollama_num_ctx,
+                "num_predict": settings.ollama_num_predict,
+            },
         }
         if json_mode:
             payload["format"] = "json"
 
+        _METRICS["total_requests"] += 1
+        _METRICS["queue_waiting"] += 1
         started = time.perf_counter()
-        try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-                resp = await client.post(f"{self.base_url}/api/chat", json=payload)
-                resp.raise_for_status()
-                data = resp.json()
-        except httpx.TimeoutException as exc:
-            raise OllamaUnavailableError("Ollama inference timed out.") from exc
-        except httpx.HTTPError as exc:
-            raise OllamaUnavailableError(f"Ollama HTTP error: {exc}") from exc
+        last_exc: Exception | None = None
 
-        elapsed_ms = int((time.perf_counter() - started) * 1000)
-        content = (data.get("message") or {}).get("content", "")
-        return content, elapsed_ms
+        try:
+            async with _INFERENCE_SEMAPHORE:
+                _METRICS["queue_waiting"] = max(0, _METRICS["queue_waiting"] - 1)
+                attempts = 1 + max(0, settings.ollama_max_retries)
+                for attempt in range(attempts):
+                    try:
+                        async with httpx.AsyncClient(
+                            timeout=self.timeout_seconds
+                        ) as client:
+                            resp = await client.post(
+                                f"{self.base_url}/api/chat", json=payload
+                            )
+                            resp.raise_for_status()
+                            data = resp.json()
+                            elapsed_ms = int((time.perf_counter() - started) * 1000)
+                            _METRICS["last_latency_ms"] = elapsed_ms
+                            content = (data.get("message") or {}).get("content", "")
+                            return content, elapsed_ms
+                    except httpx.TimeoutException as exc:
+                        last_exc = exc
+                        _METRICS["total_timeouts"] += 1
+                        if attempt + 1 < attempts:
+                            await asyncio.sleep(0.3)
+                    except httpx.HTTPError as exc:
+                        last_exc = exc
+                        _METRICS["total_errors"] += 1
+                        if attempt + 1 < attempts:
+                            await asyncio.sleep(0.3)
+        except asyncio.CancelledError:
+            _METRICS["queue_waiting"] = max(0, _METRICS["queue_waiting"] - 1)
+            raise
+
+        if isinstance(last_exc, httpx.TimeoutException):
+            raise OllamaUnavailableError("Ollama inference timed out.") from last_exc
+        raise OllamaUnavailableError(f"Ollama HTTP error: {last_exc}") from last_exc

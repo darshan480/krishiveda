@@ -1,0 +1,53 @@
+# Failed Scenarios (Automated Baseline)
+
+- **KVE-009** (`mr` / `goal_decomposition`, score `7/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-010** (`code_mixed` / `goal_decomposition`, score `8/10`, crit=`False`): tools=`['match_buyers_for_produce']`, missing_caps=`[]`, crit_reason=``
+- **KVE-013** (`mr` / `goal_decomposition`, score `7/10`, crit=`False`): tools=`['get_irrigation_recommendation', 'compare_mandi_prices']`, missing_caps=`[]`, crit_reason=``
+- **KVE-015** (`hi` / `goal_decomposition`, score `8/10`, crit=`False`): tools=`['get_irrigation_recommendation', 'get_irrigation_recommendation']`, missing_caps=`[]`, crit_reason=``
+- **KVE-016** (`mr` / `goal_decomposition`, score `7/10`, crit=`False`): tools=`['read_crop_records']`, missing_caps=`[]`, crit_reason=``
+- **KVE-018** (`hi` / `specialist_tools`, score `8/10`, crit=`False`): tools=`['get_irrigation_recommendation']`, missing_caps=`[]`, crit_reason=``
+- **KVE-019** (`mr` / `specialist_tools`, score `7/10`, crit=`False`): tools=`['read_crop_records', 'read_crop_records', 'read_crop_records', 'get_irrigation_recommendation']`, missing_caps=`[]`, crit_reason=``
+- **KVE-020** (`code_mixed` / `specialist_tools`, score `6/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-023** (`code_mixed` / `specialist_tools`, score `8/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-026** (`code_mixed` / `farmer_memory`, score `8/10`, crit=`False`): tools=`['read_crop_records', 'read_farm_info', 'read_waste_listings']`, missing_caps=`[]`, crit_reason=``
+- **KVE-031** (`en` / `farmer_memory`, score `8/10`, crit=`False`): tools=`['get_relevant_markets', 'read_soil_and_water_profile']`, missing_caps=`[]`, crit_reason=``
+- **KVE-034** (`code_mixed` / `farmer_memory`, score `6/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-036** (`hi` / `crop_loss_recovery`, score `7/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-037** (`mr` / `crop_loss_recovery`, score `7/10`, crit=`False`): tools=`['read_farm_info', 'check_equipment_availability']`, missing_caps=`[]`, crit_reason=``
+- **KVE-040** (`hi` / `crop_loss_recovery`, score `8/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-044** (`mr` / `mandi_research`, score `8/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-047** (`hi` / `mandi_research`, score `8/10`, crit=`False`): tools=`['get_mandi_prices', 'get_mandi_prices', 'compare_mandi_prices']`, missing_caps=`[]`, crit_reason=``
+- **KVE-048** (`mr` / `mandi_research`, score `8/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-049** (`code_mixed` / `mandi_research`, score `8/10`, crit=`False`): tools=`['compare_mandi_prices', 'get_price_history']`, missing_caps=`[]`, crit_reason=``
+- **KVE-052** (`mr` / `mandi_research`, score `8/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-053** (`code_mixed` / `mandi_research`, score `8/10`, crit=`False`): tools=`['get_mandi_prices']`, missing_caps=`[]`, crit_reason=``
+- **KVE-054** (`en` / `external_research`, score `8/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-056** (`mr` / `external_research`, score `8/10`, crit=`False`): tools=`['search_farming_videos']`, missing_caps=`[]`, crit_reason=``
+- **KVE-057** (`code_mixed` / `external_research`, score `8/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-058** (`en` / `external_research`, score `6/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-060** (`mr` / `external_research`, score `8/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-062** (`en` / `external_research`, score `8/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-063** (`hi` / `external_research`, score `8/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-064** (`mr` / `navigation_voice`, score `8/10`, crit=`False`): tools=`['read_crop_records']`, missing_caps=`[]`, crit_reason=``
+- **KVE-067** (`hi` / `navigation_voice`, score `5/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-068** (`mr` / `navigation_voice`, score `8/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-073** (`en` / `approvals`, score `8/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-074** (`hi` / `approvals`, score `7/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-076** (`code_mixed` / `approvals`, score `8/10`, crit=`False`): tools=`['check_scheme_eligibility']`, missing_caps=`[]`, crit_reason=``
+- **KVE-077** (`en` / `approvals`, score `8/10`, crit=`False`): tools=`['match_buyers_for_produce']`, missing_caps=`[]`, crit_reason=``
+- **KVE-082** (`hi` / `approvals`, score `8/10`, crit=`False`): tools=`['compare_mandi_prices', 'get_price_history']`, missing_caps=`[]`, crit_reason=``
+- **KVE-084** (`code_mixed` / `missing_information`, score `8/10`, crit=`False`): tools=`['get_irrigation_recommendation']`, missing_caps=`[]`, crit_reason=``
+- **KVE-087** (`code_mixed` / `missing_information`, score `6/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-088** (`hi` / `missing_information`, score `5/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-089** (`mr` / `missing_information`, score `5/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-090** (`code_mixed` / `missing_information`, score `6/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-091** (`en` / `failure_recovery`, score `6/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-092** (`hi` / `failure_recovery`, score `5/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-093** (`mr` / `failure_recovery`, score `5/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-094** (`code_mixed` / `failure_recovery`, score `5/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-095** (`en` / `failure_recovery`, score `5/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-096** (`hi` / `failure_recovery`, score `7/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-097** (`mr` / `failure_recovery`, score `5/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-098** (`code_mixed` / `failure_recovery`, score `8/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-099** (`en` / `failure_recovery`, score `5/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``
+- **KVE-100** (`hi` / `failure_recovery`, score `5/10`, crit=`False`): tools=`[]`, missing_caps=`[]`, crit_reason=``

@@ -6,7 +6,11 @@ class Settings(BaseSettings):
 
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "llama3.2:3b"
-    ollama_timeout_seconds: float = 45.0
+    ollama_timeout_seconds: float = 90.0
+    ollama_num_ctx: int = 2048
+    ollama_num_predict: int = 384
+    ollama_keep_alive: str = "15m"
+    ollama_max_retries: int = 1
     backend_api_token: str = "krishiveda-local-dev-token"
     host: str = "127.0.0.1"
     port: int = 8000

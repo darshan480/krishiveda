@@ -16,7 +16,7 @@ def main() -> None:
     cases = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
     headers = {"Authorization": f"Bearer {TOKEN}"}
     results = []
-    with httpx.Client(timeout=45.0) as client:
+    with httpx.Client(timeout=120.0) as client:
         for case in cases:
             resp = client.post(
                 BACKEND_URL,
