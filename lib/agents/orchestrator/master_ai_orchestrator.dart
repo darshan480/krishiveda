@@ -607,6 +607,8 @@ class MasterAiOrchestrator {
     required String? farmId,
     required String localeCode,
   }) async {
+    await memory.hydrateFromRepository(userId, historyService.activityRepository);
+
     final DigitalFarmContextBundle bundle = await farmContextService.buildContext(
       userId: userId,
       activeRoleId: activeRoleId,
@@ -742,8 +744,9 @@ class MasterAiOrchestrator {
       );
     }
 
-    // 3. Multi-step dependent goal execution with bounded 1x replanning on failure
+    // 3. Multi-step dependent goal execution with dynamic agent delegation & bounded 1x replanning
     final List<Map<String, Object?>> toolOutputs = <Map<String, Object?>>[];
+    final List<AgentResult> agentResults = <AgentResult>[];
     final Set<String> completedStepIds = <String>{};
     AgentRecommendation? recommendation;
     AgentAction? pendingAction;
@@ -753,46 +756,77 @@ class MasterAiOrchestrator {
     List<GoalStepProposal> queue = List<GoalStepProposal>.from(goalPlan.steps);
     int safetyCounter = 0;
 
-    while (queue.isNotEmpty && safetyCounter < 6) {
+    while (queue.isNotEmpty && safetyCounter < 8) {
       safetyCounter++;
       final int readyIdx = queue.indexWhere(
         (GoalStepProposal s) =>
             s.dependsOn.every((String dep) => completedStepIds.contains(dep)),
       );
-      final GoalStepProposal step =
-          readyIdx == -1 ? queue.removeAt(0) : queue.removeAt(readyIdx);
+      if (readyIdx == -1) {
+        // Remaining steps have unmet/failed dependencies; stop safely instead of running out-of-order.
+        break;
+      }
+      final GoalStepProposal step = queue.removeAt(readyIdx);
 
+      // Dynamic delegation to specialized agent when step is reasoning/analysis (toolName == null).
       if (step.toolName == null || step.toolName!.isEmpty) {
+        final AgentDomain domain = domainFromAgentId(step.agentId);
+        final KrishivedaAgent? specialized =
+            agentRegistry.getByDomain(domain)?.implementation;
+        if (specialized != null) {
+          final AgentResult agentRes = await specialized.evaluate(bundle.agentContext);
+          agentResults.add(agentRes);
+          toolOutputs.add(<String, Object?>{
+            'step_id': step.stepId,
+            'agent_id': step.agentId,
+            'tool_name': 'agent_reasoning:${domain.name}',
+            'success': true,
+            'message': agentRes.summary,
+            'data': <String, Object?>{
+              'contributing_factors': agentRes.contributingFactors,
+              'confidence_score': agentRes.confidenceScore,
+            },
+          });
+        }
         completedStepIds.add(step.stepId);
         continue;
       }
 
-      if (step.requiresConfirmation || step.toolName == 'create_farming_task') {
-        final String dueIso = (step.args['due_date_iso'] as String?) ??
-            DateTime.now().add(const Duration(days: 1)).toUtc().toIso8601String();
-        final String taskTitle =
-            (step.args['title'] as String?) ?? 'Inspect crops';
+      final AgentTool? registeredTool = toolExecutor.registry.find(step.toolName!);
+      final bool isConsequential = step.requiresConfirmation ||
+          (registeredTool != null &&
+              registeredTool.riskLevel == ToolRiskLevel.consequential);
+
+      if (isConsequential) {
+        final String actionTitle =
+            (step.args['title'] as String?) ?? step.objective;
+        final Map<String, Object?> actionPayload = <String, Object?>{
+          'farmId': resolvedFarmId,
+          ...step.args,
+          if (step.toolName == 'create_farming_task' &&
+              !step.args.containsKey('dueAt'))
+            'dueAt': (step.args['due_date_iso'] as String?) ??
+                DateTime.now().add(const Duration(days: 1)).toUtc().toIso8601String(),
+          if (step.toolName == 'create_farming_task' &&
+              !step.args.containsKey('title'))
+            'title': actionTitle,
+        };
         recommendation = AgentRecommendation(
           ownerId: userId,
           agentId: step.agentId,
           triggerType: 'voice_goal',
           farmId: resolvedFarmId,
-          title: 'Proposed Task: $taskTitle',
-          recommendation: 'Create farming task "$taskTitle" for $dueIso.',
-          decisionSummary: 'User confirmation required before saving task.',
+          title: 'Confirmation Required: $actionTitle',
+          recommendation: step.objective,
+          decisionSummary:
+              'User confirmation required before executing ${step.toolName}.',
         );
         pendingAction = AgentAction(
           ownerId: userId,
           recommendationId: recommendation.id,
           agentId: step.agentId,
           actionType: step.toolName!,
-          payloadJson: jsonEncode(<String, Object?>{
-            'farmId': resolvedFarmId,
-            'title': taskTitle,
-            'dueAt': dueIso,
-            'category': 'crop_inspection',
-            'priority': 'medium',
-          }),
+          payloadJson: jsonEncode(actionPayload),
           requiresUserApproval: true,
           actionStatus: 'awaiting_approval',
         );
@@ -823,21 +857,28 @@ class MasterAiOrchestrator {
         }
       }
 
-      completedStepIds.add(step.stepId);
+      if (res.success) {
+        completedStepIds.add(step.stepId);
+      }
       toolOutputs.add(<String, Object?>{
         'step_id': step.stepId,
         'agent_id': step.agentId,
         'tool_name': res.toolName,
         'success': res.success,
-        'message': res.message,
+        'message': res.message ?? res.errorMessage,
         'data': res.data,
       });
     }
 
+    final List<ConflictResolutionNote> conflicts = conflictResolver.resolve(
+      agentResults: agentResults,
+      contextBundle: bundle,
+    );
+
     final String reply;
     if (pendingAction != null) {
       reply =
-          'I prepared your farming task reminder. Please confirm below to save it.';
+          'I prepared "${recommendation?.title ?? pendingAction.actionType}". Please confirm to proceed.';
     } else if (toolOutputs.isEmpty && goalPlan.directAnswer != null) {
       reply = goalPlan.directAnswer!;
     } else {
@@ -886,8 +927,8 @@ class MasterAiOrchestrator {
     return OrchestrationResponse(
       plan: plan,
       summary: reply,
-      agentResults: const <AgentResult>[],
-      conflictNotes: const <ConflictResolutionNote>[],
+      agentResults: agentResults,
+      conflictNotes: conflicts,
       missingDataFields: <String>{
         ...bundle.missingDataFields,
         ...goalPlan.missingInfo,

@@ -3,6 +3,7 @@ from fastapi import FastAPI
 
 from .routes.chat import router as chat_router
 from .routes.health import router as health_router
+from .routes.integrations import router as integrations_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -17,3 +18,4 @@ app = FastAPI(
 
 app.include_router(health_router)
 app.include_router(chat_router)
+app.include_router(integrations_router)

@@ -37,13 +37,29 @@ ALLOWED_TOOLS: set[str] = {
     "read_financial_summary",
     "read_monthly_expenses",
     "search_government_schemes",
+    "get_scheme_details",
+    "check_scheme_eligibility",
+    "get_scheme_updates",
+    "get_scheme_application_requirements",
     "read_insurance_records",
     "read_waste_listings",
     "read_buyer_requirements",
     "read_equipment_listings",
+    "check_equipment_availability",
     "read_cold_storage_listings",
     "create_waste_listing_draft",
     "create_produce_listing_draft",
+    "match_buyers_for_produce",
+    "find_available_workers",
+    "hire_farm_worker",
+    "send_marketplace_inquiry",
+    "get_mandi_prices",
+    "compare_mandi_prices",
+    "get_price_history",
+    "get_relevant_markets",
+    "create_price_alert",
+    "search_farming_videos",
+    "recommend_learning_content",
 }
 
 CONSEQUENTIAL_TOOLS: set[str] = {
@@ -51,6 +67,9 @@ CONSEQUENTIAL_TOOLS: set[str] = {
     "update_farming_task",
     "create_waste_listing_draft",
     "create_produce_listing_draft",
+    "create_price_alert",
+    "hire_farm_worker",
+    "send_marketplace_inquiry",
 }
 
 ALLOWED_ROUTES: set[str] = {
@@ -64,6 +83,7 @@ ALLOWED_ROUTES: set[str] = {
     "marketplace",
     "finance_loans",
     "knowledge_hub",
+    "mandi_prices",
     "notifications",
 }
 

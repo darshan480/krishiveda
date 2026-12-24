@@ -57,6 +57,8 @@ abstract final class DatabaseMigrator {
         await _migrateV3ToV4(db);
       case 5:
         await _migrateV4ToV5(db);
+      case 6:
+        await _migrateV5ToV6(db);
       default:
         throw UnsupportedError(
           'Unsupported SQLite schema migration target version: $version',
@@ -341,6 +343,73 @@ abstract final class DatabaseMigrator {
         last_synced_at TEXT,
         version INTEGER NOT NULL DEFAULT 1,
         is_deleted INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+  }
+
+  /// Non-destructive v5 -> v6 migration adding normalized AGMARKNET mandi
+  /// fields, price alerts, YouTube video metadata cache, and dynamic scheme fields.
+  static Future<void> _migrateV5ToV6(Database db) async {
+    await _addColumnIfMissing(db, DbTables.mandiPriceCache, 'variety TEXT');
+    await _addColumnIfMissing(db, DbTables.mandiPriceCache, 'grade TEXT');
+    await _addColumnIfMissing(db, DbTables.mandiPriceCache, 'district TEXT');
+    await _addColumnIfMissing(db, DbTables.mandiPriceCache, 'reported_date TEXT');
+    await _addColumnIfMissing(
+      db,
+      DbTables.mandiPriceCache,
+      "source_label TEXT NOT NULL DEFAULT 'agmarknet_api'",
+    );
+
+    await _addColumnIfMissing(db, DbTables.governmentSchemes, 'department TEXT');
+    await _addColumnIfMissing(
+      db,
+      DbTables.governmentSchemes,
+      "central_or_state TEXT NOT NULL DEFAULT 'central'",
+    );
+    await _addColumnIfMissing(db, DbTables.governmentSchemes, 'applicable_states TEXT');
+    await _addColumnIfMissing(db, DbTables.governmentSchemes, 'required_documents TEXT');
+    await _addColumnIfMissing(db, DbTables.governmentSchemes, 'application_process TEXT');
+    await _addColumnIfMissing(db, DbTables.governmentSchemes, 'application_start_date TEXT');
+    await _addColumnIfMissing(db, DbTables.governmentSchemes, 'application_deadline TEXT');
+    await _addColumnIfMissing(db, DbTables.governmentSchemes, 'official_application_url TEXT');
+    await _addColumnIfMissing(db, DbTables.governmentSchemes, 'source_url TEXT');
+    await _addColumnIfMissing(db, DbTables.governmentSchemes, 'publication_date TEXT');
+    await _addColumnIfMissing(db, DbTables.governmentSchemes, 'last_verified_date TEXT');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ${DbTables.mandiPriceAlerts} (
+        id TEXT PRIMARY KEY,
+        owner_id TEXT NOT NULL,
+        commodity TEXT NOT NULL,
+        market_name TEXT,
+        target_price_paise INTEGER,
+        change_threshold_pct REAL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        last_triggered_at TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (owner_id) REFERENCES ${DbTables.users}(id) ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ${DbTables.youtubeVideoCache} (
+        id TEXT PRIMARY KEY,
+        video_id TEXT NOT NULL UNIQUE,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        thumbnail_url TEXT NOT NULL,
+        channel_name TEXT NOT NULL,
+        published_at TEXT NOT NULL,
+        video_url TEXT NOT NULL,
+        duration TEXT,
+        language_code TEXT NOT NULL DEFAULT 'en',
+        query_tag TEXT NOT NULL,
+        is_credible_institution INTEGER NOT NULL DEFAULT 0,
+        fetched_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
       )

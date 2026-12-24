@@ -87,6 +87,14 @@ abstract final class AiNavigationService {
           destination = SchemesAndInsuranceScreen(
             servicesRepository: servicesRepository,
             dashboardController: dashboardController,
+            initialSchemeCode: params['scheme_code'] as String?,
+          );
+        }
+      case 'mandi_prices':
+        if (servicesRepository != null) {
+          destination = MandiAndKnowledgeScreen(
+            servicesRepository: servicesRepository,
+            initialCommodity: params['commodity'] as String?,
           );
         }
       case 'marketplace':

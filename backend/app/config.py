@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     backend_api_token: str = "krishiveda-local-dev-token"
     host: str = "127.0.0.1"
     port: int = 8000
+    data_gov_api_key: str = ""
+    youtube_api_key: str = ""
+    data_gov_agmarknet_resource_id: str = "9ef84268-d588-465a-a308-a864a43d0070"
 
     model_config = SettingsConfigDict(
         env_file=".env",

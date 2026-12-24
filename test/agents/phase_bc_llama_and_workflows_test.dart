@@ -19,7 +19,9 @@ import 'package:krishiveda/data/repositories/sqlite_agent_audit_repository.dart'
 import 'package:krishiveda/data/repositories/sqlite_crop_repository.dart';
 import 'package:krishiveda/data/repositories/sqlite_farm_repository.dart';
 import 'package:krishiveda/data/repositories/sqlite_finance_repository.dart';
+import 'package:krishiveda/data/repositories/sqlite_marketplace_repository.dart';
 import 'package:krishiveda/data/repositories/sqlite_notification_repository.dart';
+import 'package:krishiveda/data/repositories/sqlite_services_repository.dart';
 import 'package:krishiveda/data/repositories/sqlite_soil_water_repository.dart';
 import 'package:krishiveda/data/repositories/sqlite_task_repository.dart';
 import 'package:krishiveda/data/repositories/sqlite_user_repository.dart';
@@ -50,6 +52,45 @@ class _FakeLlamaGateway extends LlamaGatewayService {
     }
     capturedHistories.add(history);
     final String lower = goalText.toLowerCase();
+    if (lower.contains('crop loss') || lower.contains('damaged by heavy rain')) {
+      return const GoalPlanResult(
+        objectiveSummary: 'Crop loss recovery mission',
+        language: 'en',
+        steps: <GoalStepProposal>[
+          GoalStepProposal(
+            stepId: 's1',
+            agentId: 'finance_risk',
+            objective: 'Check crop insurance records',
+            toolName: 'read_insurance_records',
+          ),
+          GoalStepProposal(
+            stepId: 's2',
+            agentId: 'resource_sustainability',
+            objective: 'Check waste-to-wealth recovery options',
+            toolName: 'read_waste_listings',
+            dependsOn: <String>['s1'],
+          ),
+          GoalStepProposal(
+            stepId: 's3',
+            agentId: 'crop_intelligence',
+            objective: 'Assess crop recovery and rotation options',
+            toolName: null,
+            dependsOn: <String>['s2'],
+          ),
+          GoalStepProposal(
+            stepId: 's4',
+            agentId: 'farm_operations',
+            objective: 'Schedule field damage assessment',
+            toolName: 'create_farming_task',
+            args: <String, Object?>{'title': 'Assess rain-damaged crop'},
+            dependsOn: <String>['s3'],
+            requiresConfirmation: true,
+          ),
+        ],
+        model: 'llama3.2:3b',
+        latencyMs: 65,
+      );
+    }
     if (lower.contains('vermicompost')) {
       return const GoalPlanResult(
         objectiveSummary: 'General vermicompost question',
@@ -208,6 +249,8 @@ void main() {
       ),
     );
 
+    final SqliteMarketplaceRepository marketRepo = SqliteMarketplaceRepository(db);
+    final SqliteServicesRepository servicesRepo = SqliteServicesRepository(db);
     final ToolExecutor toolExecutor = ToolExecutor(
       createDefaultToolRegistry(
         farmRepository: farmRepo,
@@ -219,6 +262,8 @@ void main() {
         agentAuditRepository: auditRepo,
         notificationRepository: SqliteNotificationRepository(db),
         weatherCacheRepository: SqliteWeatherCacheRepository(db),
+        marketplaceRepository: marketRepo,
+        servicesRepository: servicesRepo,
       ),
     );
     final ApprovalManager approvalManager = ApprovalManager(
@@ -345,5 +390,33 @@ void main() {
 
     // Memory isolation: other user sees empty history
     expect(memory.historyFor(UuidGenerator.v4()), isEmpty);
+
+    // Flagship Crop Loss Recovery Mission (dependent execution + specialized agent delegation + approval)
+    final OrchestrationResponse recoveryMission = await orchestrator.handleUserRequest(
+      userId: uid,
+      activeRoleId: 'farmer',
+      requestText: 'My crop was damaged by heavy rain. Help with crop loss recovery.',
+      isOffline: false,
+    );
+    expect(recoveryMission.usedLlama, isTrue);
+    expect(recoveryMission.agentResults, isNotEmpty);
+    expect(recoveryMission.pendingAction, isNotNull);
+    expect(recoveryMission.pendingAction!.actionType, 'create_farming_task');
+
+    // Persistent farmer & mission memory across fresh ConversationSessionMemory instance
+    final ConversationSessionMemory freshMemory = ConversationSessionMemory();
+    await freshMemory.hydrateFromRepository(uid, actRepo);
+    expect(freshMemory.factsFor(uid), isNotEmpty);
+
+    // Verify all 5 new operational tools are registered
+    for (final String tool in <String>[
+      'find_available_workers',
+      'hire_farm_worker',
+      'match_buyers_for_produce',
+      'check_equipment_availability',
+      'send_marketplace_inquiry',
+    ]) {
+      expect(toolExecutor.registry.find(tool), isNotNull, reason: 'Missing $tool');
+    }
   });
 }

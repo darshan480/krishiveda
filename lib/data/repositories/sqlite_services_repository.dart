@@ -150,7 +150,34 @@ class SqliteServicesRepository extends SqliteBaseRepository {
     return defaults;
   }
 
-  // --- Mandi Price Cache ---
+  Future<void> upsertSchemes(List<GovernmentScheme> schemes) async {
+    final Database db = await databaseService.database;
+    final Batch batch = db.batch();
+    for (final GovernmentScheme s in schemes) {
+      batch.insert(
+        DbTables.governmentSchemes,
+        s.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  // --- Mandi Price Cache & Historical Price Intelligence ---
+
+  Future<void> upsertMandiPrices(List<MandiPriceCache> prices) async {
+    if (prices.isEmpty) return;
+    final Database db = await databaseService.database;
+    final Batch batch = db.batch();
+    for (final MandiPriceCache p in prices) {
+      batch.insert(
+        DbTables.mandiPriceCache,
+        p.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await batch.commit(noResult: true);
+  }
 
   Future<List<MandiPriceCache>> listCachedMandiPrices({
     String? query,
@@ -159,10 +186,12 @@ class SqliteServicesRepository extends SqliteBaseRepository {
     final List<Map<String, Object?>> rows = await db.query(
       DbTables.mandiPriceCache,
       where: query != null && query.trim().isNotEmpty
-          ? '(LOWER(commodity) LIKE ? OR LOWER(market_name) LIKE ?)'
+          ? '(LOWER(commodity) LIKE ? OR LOWER(market_name) LIKE ? OR LOWER(COALESCE(state, \'\')) LIKE ? OR LOWER(COALESCE(district, \'\')) LIKE ?)'
           : null,
       whereArgs: query != null && query.trim().isNotEmpty
           ? <Object?>[
+              '%${query.trim().toLowerCase()}%',
+              '%${query.trim().toLowerCase()}%',
               '%${query.trim().toLowerCase()}%',
               '%${query.trim().toLowerCase()}%',
             ]
@@ -170,6 +199,145 @@ class SqliteServicesRepository extends SqliteBaseRepository {
       orderBy: 'fetched_at DESC',
     );
     return rows.map(MandiPriceCache.fromMap).toList();
+  }
+
+  Future<List<MandiPriceCache>> listHistoricalMandiPrices({
+    required String commodity,
+    String? marketName,
+    int limit = 30,
+  }) async {
+    final Database db = await databaseService.database;
+    final String whereClause = marketName != null && marketName.trim().isNotEmpty
+        ? 'LOWER(commodity) LIKE ? AND LOWER(market_name) LIKE ?'
+        : 'LOWER(commodity) LIKE ?';
+    final List<Object?> whereArgs = marketName != null && marketName.trim().isNotEmpty
+        ? <Object?>[
+            '%${commodity.trim().toLowerCase()}%',
+            '%${marketName.trim().toLowerCase()}%',
+          ]
+        : <Object?>['%${commodity.trim().toLowerCase()}%'];
+
+    final List<Map<String, Object?>> rows = await db.query(
+      DbTables.mandiPriceCache,
+      where: whereClause,
+      whereArgs: whereArgs,
+      orderBy: 'fetched_at DESC',
+      limit: limit,
+    );
+    return rows.map(MandiPriceCache.fromMap).toList();
+  }
+
+  /// Computes percentage change ONLY when a comparable historical record exists
+  /// for the exact same commodity, market, variety, grade, and unit.
+  double? computeMandiPriceChangePct(
+    MandiPriceCache current,
+    List<MandiPriceCache> candidates,
+  ) {
+    final String cComm = current.commodity.trim().toLowerCase();
+    final String cMkt = current.marketName.trim().toLowerCase();
+    final String cVar = (current.variety ?? '').trim().toLowerCase();
+    final String cGrade = (current.grade ?? '').trim().toLowerCase();
+    final String cUnit = current.unitName.trim().toLowerCase();
+
+    for (final MandiPriceCache prev in candidates) {
+      if (prev.id == current.id) continue;
+      if (prev.commodity.trim().toLowerCase() != cComm) continue;
+      if (prev.marketName.trim().toLowerCase() != cMkt) continue;
+      if ((prev.variety ?? '').trim().toLowerCase() != cVar) continue;
+      if ((prev.grade ?? '').trim().toLowerCase() != cGrade) continue;
+      if (prev.unitName.trim().toLowerCase() != cUnit) continue;
+      if (prev.modalPricePaise <= 0) continue;
+
+      final bool strictlyOlder = (current.reportedDate != null &&
+              prev.reportedDate != null &&
+              prev.reportedDate != current.reportedDate) ||
+          prev.fetchedAt.isBefore(current.fetchedAt);
+      if (!strictlyOlder) continue;
+
+      return ((current.modalPricePaise - prev.modalPricePaise) /
+              prev.modalPricePaise) *
+          100.0;
+    }
+    return null;
+  }
+
+  // --- Mandi Price Alerts ---
+
+  Future<MandiPriceAlert> createMandiPriceAlert(MandiPriceAlert alert) async {
+    final Database db = await databaseService.database;
+    await db.insert(
+      DbTables.mandiPriceAlerts,
+      alert.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    return alert;
+  }
+
+  Future<List<MandiPriceAlert>> listMandiPriceAlerts(String ownerId) async {
+    final Database db = await databaseService.database;
+    final List<Map<String, Object?>> rows = await db.query(
+      DbTables.mandiPriceAlerts,
+      where: 'owner_id = ? AND is_active = 1',
+      whereArgs: <Object?>[ownerId],
+      orderBy: 'created_at DESC',
+    );
+    return rows.map(MandiPriceAlert.fromMap).toList();
+  }
+
+  Future<void> markMandiAlertTriggered(String alertId, DateTime whenUtc) async {
+    final Database db = await databaseService.database;
+    await db.update(
+      DbTables.mandiPriceAlerts,
+      <String, Object?>{
+        'last_triggered_at': whenUtc.toUtc().toIso8601String(),
+        'updated_at': whenUtc.toUtc().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: <Object?>[alertId],
+    );
+  }
+
+  // --- YouTube Video Metadata Cache ---
+
+  Future<void> upsertYoutubeVideos(List<YoutubeVideoItem> videos) async {
+    if (videos.isEmpty) return;
+    final Database db = await databaseService.database;
+    final Batch batch = db.batch();
+    for (final YoutubeVideoItem v in videos) {
+      batch.insert(
+        DbTables.youtubeVideoCache,
+        v.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  Future<List<YoutubeVideoItem>> listCachedYoutubeVideos({
+    String? queryTag,
+    String? languageCode,
+  }) async {
+    final Database db = await databaseService.database;
+    final List<String> clauses = <String>[];
+    final List<Object?> args = <Object?>[];
+    if (queryTag != null && queryTag.trim().isNotEmpty) {
+      clauses.add('(LOWER(query_tag) LIKE ? OR LOWER(title) LIKE ?)');
+      final String q = '%${queryTag.trim().toLowerCase()}%';
+      args.add(q);
+      args.add(q);
+    }
+    if (languageCode != null && languageCode.trim().isNotEmpty) {
+      clauses.add('language_code = ?');
+      args.add(languageCode.trim().toLowerCase());
+    }
+    final List<Map<String, Object?>> rows = await db.query(
+      DbTables.youtubeVideoCache,
+      where: clauses.isEmpty ? null : clauses.join(' AND '),
+      whereArgs: args.isEmpty ? null : args,
+      orderBy: 'is_credible_institution DESC, fetched_at DESC',
+      limit: 30,
+    );
+    return rows.map(YoutubeVideoItem.fromMap).toList();
   }
 
   // --- Sustainability Metrics (only real recorded values) ---

@@ -9,6 +9,7 @@ from ..schemas.goal import (
     GoalStepProposal,
 )
 from .ollama_service import OllamaService
+from .rag_service import AgriRagService
 from .response_validation_service import (
     ALLOWED_ROUTES,
     ALLOWED_TOOLS,
@@ -128,8 +129,13 @@ def validate_goal_plan_json(
 
 
 class GoalPlannerService:
-    def __init__(self, ollama: OllamaService) -> None:
+    def __init__(
+        self,
+        ollama: OllamaService,
+        rag: AgriRagService | None = None,
+    ) -> None:
         self.ollama = ollama
+        self.rag = rag or AgriRagService()
 
     async def plan_goal(self, req: GoalPlanRequest) -> GoalPlanResponse:
         messages: list[dict[str, str]] = [
@@ -137,12 +143,14 @@ class GoalPlannerService:
         ]
         for turn in req.history[-6:]:
             messages.append({"role": turn.role, "content": turn.content})
+        rag_refs = self.rag.retrieve(req.goal_text, top_k=2)
         payload = {
             "goal": req.goal_text,
             "preferred_locale": req.locale_code,
             "local_date_iso": req.local_date_iso,
             "farm_context_summary": req.farm_context_summary,
             "farmer_memory": req.farmer_memory,
+            "verified_agri_knowledge": rag_refs,
         }
         messages.append({"role": "user", "content": json.dumps(payload, ensure_ascii=False)})
         raw, latency_ms = await self.ollama.chat(

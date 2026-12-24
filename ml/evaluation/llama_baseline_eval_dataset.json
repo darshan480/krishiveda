@@ -1,0 +1,37 @@
+[
+  {
+    "id": "eval_en_general_qa",
+    "locale": "en",
+    "goal_text": "How do I make vermicompost?",
+    "expected_general_question": true,
+    "expected_tools": []
+  },
+  {
+    "id": "eval_hi_general_qa",
+    "locale": "hi",
+    "goal_text": "टमाटर में ड्रिप सिंचाई के क्या फायदे हैं?",
+    "expected_general_question": true,
+    "expected_tools": []
+  },
+  {
+    "id": "eval_mr_general_qa",
+    "locale": "mr",
+    "goal_text": "गांडूळ खत कसे तयार करावे?",
+    "expected_general_question": true,
+    "expected_tools": []
+  },
+  {
+    "id": "eval_mandi_plus_youtube",
+    "locale": "en",
+    "goal_text": "Check mandi prices for tomato and recommend a learning video on drip irrigation",
+    "expected_general_question": false,
+    "expected_tools": ["get_mandi_prices", "search_farming_videos"]
+  },
+  {
+    "id": "eval_flagship_crop_loss_recovery",
+    "locale": "en",
+    "goal_text": "My tomato crop was damaged by heavy rain. Check insurance, waste to wealth options, mandi prices, and schedule inspection.",
+    "expected_general_question": false,
+    "expected_tools": ["read_insurance_records", "read_waste_listings", "get_mandi_prices", "create_farming_task"]
+  }
+]

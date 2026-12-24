@@ -1,5 +1,9 @@
-/// Scoped multi-turn conversation memory per authenticated user (`ownerId`),
-/// preventing cross-user context leakage while resolving follow-up references.
+import '../../data/models/agent_model.dart';
+import '../../data/repositories/repository_contracts.dart';
+
+/// Scoped multi-turn, farmer, and mission memory per authenticated user
+/// (`ownerId`), preventing cross-user context leakage and supporting SQLite
+/// persistence across sessions via [AgentActivityRepository].
 class ConversationSessionMemory {
   ConversationSessionMemory({this.maxTurns = 10});
 
@@ -10,6 +14,7 @@ class ConversationSessionMemory {
       <String, List<String>>{};
   final Map<String, List<String>> _factsByOwner =
       <String, List<String>>{};
+  final Set<String> _hydratedOwners = <String>{};
 
   List<Map<String, String>> historyFor(String ownerId) =>
       List<Map<String, String>>.unmodifiable(
@@ -26,6 +31,26 @@ class ConversationSessionMemory {
         _factsByOwner[ownerId] ?? const <String>[],
       );
 
+  /// Hydrates farmer & mission memory from SQLite `agent_activities` once per owner.
+  Future<void> hydrateFromRepository(
+    String ownerId,
+    AgentActivityRepository repository,
+  ) async {
+    if (_hydratedOwners.contains(ownerId) || ownerId.trim().isEmpty) return;
+    _hydratedOwners.add(ownerId);
+    try {
+      final List<AgentActivity> recent = await repository.listByOwner(ownerId);
+      for (final AgentActivity act in recent.take(15).toList().reversed) {
+        final String summary = act.decisionSummary;
+        if (summary.trim().isNotEmpty) {
+          saveFarmerFact(ownerId, summary);
+        }
+      }
+    } catch (_) {
+      // Keep in-memory state safely if DB is unavailable.
+    }
+  }
+
   void saveFarmerFact(String ownerId, String fact) {
     final String clean = fact.trim();
     if (clean.isEmpty) return;
@@ -33,7 +58,7 @@ class ConversationSessionMemory {
         _factsByOwner.putIfAbsent(ownerId, () => <String>[]);
     if (!list.contains(clean)) {
       list.add(clean);
-      if (list.length > 10) list.removeAt(0);
+      if (list.length > 12) list.removeAt(0);
     }
   }
 
@@ -58,5 +83,6 @@ class ConversationSessionMemory {
     _turnsByOwner.remove(ownerId);
     _lastCropsByOwner.remove(ownerId);
     _factsByOwner.remove(ownerId);
+    _hydratedOwners.remove(ownerId);
   }
 }

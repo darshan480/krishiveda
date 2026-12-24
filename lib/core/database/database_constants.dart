@@ -4,7 +4,7 @@ abstract final class DatabaseConstants {
   static const String databaseName = 'krishiveda.db';
 
   /// Current schema version. Increment with a matching migration step.
-  static const int schemaVersion = 5;
+  static const int schemaVersion = 6;
 }
 
 /// Canonical SQLite table names matching future Supabase PostgreSQL tables.
@@ -66,6 +66,8 @@ abstract final class DbTables {
   static const String notificationRecords = 'notification_records';
   static const String weatherCache = 'weather_cache';
   static const String mandiPriceCache = 'mandi_price_cache';
+  static const String mandiPriceAlerts = 'mandi_price_alerts';
+  static const String youtubeVideoCache = 'youtube_video_cache';
   static const String governmentSchemes = 'government_schemes';
   static const String insuranceRecords = 'insurance_records';
   static const String sustainabilityRecords = 'sustainability_records';

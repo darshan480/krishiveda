@@ -77,7 +77,7 @@ void main() {
     final Set<String> names =
         tables.map((Map<String, Object?> r) => r['name']! as String).toSet();
 
-    expect(DatabaseConstants.schemaVersion, 5);
+    expect(DatabaseConstants.schemaVersion, greaterThanOrEqualTo(5));
     expect(names, contains(DbTables.communityPosts));
     expect(names, contains(DbTables.communityComments));
   });
@@ -170,15 +170,15 @@ void main() {
     expect(cached.rainfallMm, closeTo(14.0, 0.01));
   });
 
-  test('DataGovMandiPriceProvider returns requiresApiKey when unconfigured',
+  test('DataGovMandiPriceProvider supports official public sample key fallback cleanly',
       () async {
-    const DataGovMandiPriceProvider provider =
-        DataGovMandiPriceProvider(apiKey: '');
-    expect(provider.isConfigured, isFalse);
-    final MandiFetchResult res = await provider.fetchPrices(commodity: 'Onion');
-    expect(res.success, isFalse);
-    expect(res.requiresApiKey, isTrue);
-    expect(res.prices, isEmpty);
+    final DataGovMandiPriceProvider provider = DataGovMandiPriceProvider(
+      apiKey: '',
+      backendUrl: '',
+      backendToken: '',
+    );
+    expect(provider.isConfigured, isTrue);
+    expect(DataGovMandiPriceProvider.publicSampleApiKey, isNotEmpty);
   });
 
   test(

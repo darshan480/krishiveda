@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/navigation/app_routes.dart';
 import '../../../../core/localization/app_localizations.dart';
+import '../../../../core/services/mandi_price_provider.dart';
 import '../../../../core/services/open_meteo_weather_provider.dart';
 import '../../../../core/services/proactive_monitor_service.dart';
 import '../../../../core/theme/design_tokens.dart';
@@ -20,6 +21,7 @@ import '../../../profile/presentation/profile_controller.dart';
 import '../../../profile/presentation/widgets/profile_avatar.dart';
 import '../dashboard_controller.dart';
 import '../widgets/farm_essentials_grid.dart';
+import '../widgets/home_mandi_ticker.dart';
 import '../widgets/illustrated_weather_card.dart';
 
 /// Approved Home screen following the bright, minimal commercial reference:
@@ -137,7 +139,23 @@ class _HomeDashboardTabState extends State<HomeDashboardTab> {
                 ownerId: user?.id,
                 onSetLocation: () => widget.onNavigateTab(1),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
+              HomeMandiTicker(
+                servicesRepository: widget.servicesRepository,
+                mandiProvider: widget.servicesRepository == null
+                    ? null
+                    : DataGovMandiPriceProvider(
+                        servicesRepository: widget.servicesRepository,
+                        notificationRepository: widget.notificationRepository,
+                      ),
+                state: selectedFarm?.state ?? user?.state,
+                district: selectedFarm?.district ?? user?.district,
+                prioritizeCommodities: dashState.activeCrops
+                    .map((c) => c.cropName)
+                    .toList(),
+                ownerId: user?.id,
+              ),
+              const SizedBox(height: 14),
               if (activeRole == UserRole.farmer)
                 FarmEssentialsGrid(
                   dashboardController: widget.dashboardController,

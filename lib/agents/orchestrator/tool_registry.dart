@@ -1,4 +1,10 @@
+import 'package:sqflite/sqflite.dart';
+
+import '../../core/database/database_constants.dart';
+import '../../core/services/government_scheme_service.dart';
+import '../../core/services/mandi_price_provider.dart';
 import '../../core/services/open_meteo_weather_provider.dart';
+import '../../core/services/youtube_video_service.dart';
 import '../../data/models/agent_model.dart';
 import '../../data/models/crop_model.dart';
 import '../../data/models/farm_model.dart';
@@ -165,12 +171,38 @@ ToolRegistry createDefaultToolRegistry({
       ..register(_ReadWasteListingsTool(marketplaceRepository))
       ..register(_ReadBuyerRequirementsTool(marketplaceRepository))
       ..register(_ReadEquipmentListingsTool(marketplaceRepository))
-      ..register(_ReadColdStorageListingsTool(marketplaceRepository));
+      ..register(_CheckEquipmentAvailabilityTool(marketplaceRepository))
+      ..register(_ReadColdStorageListingsTool(marketplaceRepository))
+      ..register(_MatchBuyersForProduceTool(marketplaceRepository, cropRepository))
+      ..register(_FindAvailableWorkersTool(marketplaceRepository))
+      ..register(_HireFarmWorkerTool(marketplaceRepository))
+      ..register(_SendMarketplaceInquiryTool(marketplaceRepository));
   }
   if (servicesRepository != null) {
+    final DataGovMandiPriceProvider mandi = DataGovMandiPriceProvider(
+      servicesRepository: servicesRepository,
+      notificationRepository: notificationRepository,
+    );
+    final YoutubeVideoService yt =
+        YoutubeVideoService(servicesRepository: servicesRepository);
+    final GovernmentSchemeService schemeSvc = GovernmentSchemeService(
+      servicesRepository: servicesRepository,
+      notificationRepository: notificationRepository,
+    );
     registry
       ..register(_SearchGovernmentSchemesTool(servicesRepository))
-      ..register(_ReadInsuranceRecordsTool(servicesRepository));
+      ..register(_GetSchemeDetailsTool(servicesRepository))
+      ..register(_CheckSchemeEligibilityTool(servicesRepository, farmRepository, schemeSvc))
+      ..register(_GetSchemeUpdatesTool(schemeSvc, farmRepository))
+      ..register(_GetSchemeApplicationRequirementsTool(servicesRepository))
+      ..register(_ReadInsuranceRecordsTool(servicesRepository))
+      ..register(_GetMandiPricesTool(servicesRepository, mandi, farmRepository, cropRepository))
+      ..register(_CompareMandiPricesTool(servicesRepository))
+      ..register(_GetPriceHistoryTool(servicesRepository))
+      ..register(_GetRelevantMarketsTool(servicesRepository, farmRepository))
+      ..register(_CreatePriceAlertTool(servicesRepository))
+      ..register(_SearchFarmingVideosTool(yt))
+      ..register(_RecommendLearningContentTool(yt, cropRepository, taskRepository));
   }
   if (soilAndWaterRepository != null) {
     registry
@@ -1187,6 +1219,781 @@ class _GetIrrigationRecommendationTool implements AgentTool {
         'missing_fields': missing,
       },
       message: advice,
+    );
+  }
+}
+
+class _GetSchemeDetailsTool implements AgentTool {
+  const _GetSchemeDetailsTool(this._servicesRepo);
+  final SqliteServicesRepository _servicesRepo;
+
+  @override
+  String get name => 'get_scheme_details';
+  @override
+  String get description =>
+      'Retrieves normalized official details for a specific government scheme.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String query = (args['scheme_code'] ?? args['query'] ?? '').toString().trim().toLowerCase();
+    final List<GovernmentScheme> all = await _servicesRepo.listSchemes();
+    final GovernmentScheme? match = all.where((GovernmentScheme s) {
+      if (query.isEmpty) return true;
+      return s.schemeCode.toLowerCase().contains(query) ||
+          s.title.toLowerCase().contains(query);
+    }).firstOrNull;
+    if (match == null) {
+      return ToolResult(
+        toolName: name,
+        success: false,
+        errorMessage: 'No matching scheme found locally.',
+      );
+    }
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'scheme_code': match.schemeCode,
+        'title': match.title,
+        'department': match.department,
+        'benefit_summary': match.benefitSummary,
+        'eligibility_criteria': match.eligibilityCriteria,
+        'official_application_url': match.officialApplicationUrl,
+        'last_verified_date': match.lastVerifiedDate,
+      },
+      message: '${match.title}: ${match.benefitSummary ?? match.summary}',
+    );
+  }
+}
+
+class _CheckSchemeEligibilityTool implements AgentTool {
+  const _CheckSchemeEligibilityTool(
+    this._servicesRepo,
+    this._farmRepo,
+    this._schemeService,
+  );
+  final SqliteServicesRepository _servicesRepo;
+  final FarmRepository _farmRepo;
+  final GovernmentSchemeService _schemeService;
+
+  @override
+  String get name => 'check_scheme_eligibility';
+  @override
+  String get description =>
+      'Compares farmer profile/farms against a scheme without guaranteeing approval.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String query = (args['scheme_code'] ?? args['query'] ?? '').toString().trim().toLowerCase();
+    final List<GovernmentScheme> schemes = await _servicesRepo.listSchemes();
+    final List<Farm> farms = await _farmRepo.listByOwner(ownerId);
+    final GovernmentScheme? match = schemes.where((GovernmentScheme s) {
+      if (query.isEmpty) return true;
+      return s.schemeCode.toLowerCase().contains(query) ||
+          s.title.toLowerCase().contains(query);
+    }).firstOrNull;
+    if (match == null) {
+      return ToolResult(
+        toolName: name,
+        success: false,
+        errorMessage: 'Scheme not found.',
+      );
+    }
+    final SchemeEligibilityStatus status = _schemeService.evaluateEligibility(
+      scheme: match,
+      farms: farms,
+    );
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'scheme_code': match.schemeCode,
+        'eligibility_status': status.label,
+        'advisory_only': true,
+      },
+      message:
+          '${match.title}: ${status.label}. Official portal verification is required; approval is never guaranteed.',
+    );
+  }
+}
+
+class _GetSchemeUpdatesTool implements AgentTool {
+  const _GetSchemeUpdatesTool(this._schemeService, this._farmRepo);
+  final GovernmentSchemeService _schemeService;
+  final FarmRepository _farmRepo;
+
+  @override
+  String get name => 'get_scheme_updates';
+  @override
+  String get description =>
+      'Fetches official agricultural scheme updates and PIB Agriculture RSS notices.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final List<Farm> farms = await _farmRepo.listByOwner(ownerId);
+    final String? state = farms.isNotEmpty ? farms.first.state : null;
+    final SchemeFetchResult res =
+        await _schemeService.fetchAndSyncSchemes(state: state, ownerId: ownerId);
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'scheme_count': res.schemes.length,
+        'pib_live': res.pibLive,
+        'pib_updates': res.pibUpdates.take(3).toList(),
+      },
+      message:
+          'Loaded ${res.schemes.length} official schemes${res.pibLive ? ' and ${res.pibUpdates.length} live PIB updates' : ' (cached)'}.',
+    );
+  }
+}
+
+class _GetSchemeApplicationRequirementsTool implements AgentTool {
+  const _GetSchemeApplicationRequirementsTool(this._servicesRepo);
+  final SqliteServicesRepository _servicesRepo;
+
+  @override
+  String get name => 'get_scheme_application_requirements';
+  @override
+  String get description =>
+      'Lists required documents, process, deadlines, and official portal URL for a scheme.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String query = (args['scheme_code'] ?? args['query'] ?? '').toString().trim().toLowerCase();
+    final List<GovernmentScheme> all = await _servicesRepo.listSchemes();
+    final GovernmentScheme? match = all.where((GovernmentScheme s) {
+      if (query.isEmpty) return true;
+      return s.schemeCode.toLowerCase().contains(query) ||
+          s.title.toLowerCase().contains(query);
+    }).firstOrNull;
+    if (match == null) {
+      return ToolResult(
+        toolName: name,
+        success: false,
+        errorMessage: 'Scheme not found.',
+      );
+    }
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'scheme_code': match.schemeCode,
+        'required_documents': match.requiredDocuments,
+        'application_process': match.applicationProcess,
+        'application_deadline': match.applicationDeadline,
+        'official_application_url': match.officialApplicationUrl,
+      },
+      message:
+          '${match.title} documents: ${match.requiredDocuments ?? 'Check official portal'}. Apply at: ${match.officialApplicationUrl ?? match.sourceUrl ?? 'official portal'}.',
+    );
+  }
+}
+
+class _GetMandiPricesTool implements AgentTool {
+  const _GetMandiPricesTool(
+    this._servicesRepo,
+    this._mandiProvider,
+    this._farmRepo,
+    this._cropRepo,
+  );
+  final SqliteServicesRepository _servicesRepo;
+  final DataGovMandiPriceProvider _mandiProvider;
+  final FarmRepository _farmRepo;
+  final CropRepository _cropRepo;
+
+  @override
+  String get name => 'get_mandi_prices';
+  @override
+  String get description =>
+      'Retrieves AGMARKNET daily modal, min, and max mandi prices (never guaranteed selling prices).';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String? commodity = (args['commodity'] as String?)?.trim();
+    final List<Farm> farms = await _farmRepo.listByOwner(ownerId);
+    final List<CropRecord> crops = await _cropRepo.listByOwner(ownerId);
+    final String? state = (args['state'] as String?) ??
+        (farms.isNotEmpty ? farms.first.state : null);
+    final String? district = (args['district'] as String?) ??
+        (farms.isNotEmpty ? farms.first.district : null);
+
+    final MandiFetchResult res = await _mandiProvider.fetchPrices(
+      commodity: commodity,
+      state: state,
+      district: district,
+      prioritizeCommodities: crops.map((CropRecord c) => c.cropName).toList(),
+      ownerId: ownerId,
+    );
+
+    final List<MandiPriceCache> rows = res.prices.isNotEmpty
+        ? res.prices
+        : await _servicesRepo.listCachedMandiPrices(query: commodity);
+
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'requires_api_key': res.requiresApiKey,
+        'from_cache': res.fromCache,
+        'count': rows.length,
+        'prices': rows.take(5).map((MandiPriceCache p) => <String, Object?>{
+              'commodity': p.commodity,
+              'market': p.marketName,
+              'district': p.district,
+              'state': p.state,
+              'modal_inr': p.modalPricePaise / 100.0,
+              'unit': p.unitName,
+              'reported_date': p.reportedDate,
+            }).toList(),
+      },
+      message: rows.isEmpty
+          ? (res.message ?? 'No AGMARKNET mandi records available locally.')
+          : 'Found ${rows.length} reported mandi records (wholesale reference only, not guaranteed selling price).',
+    );
+  }
+}
+
+class _CompareMandiPricesTool implements AgentTool {
+  const _CompareMandiPricesTool(this._servicesRepo);
+  final SqliteServicesRepository _servicesRepo;
+
+  @override
+  String get name => 'compare_mandi_prices';
+  @override
+  String get description =>
+      'Compares reported modal prices across markets while noting transport cost considerations.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String? commodity = (args['commodity'] as String?)?.trim();
+    final double transportInr =
+        (args['transport_cost_per_quintal'] as num?)?.toDouble() ?? 0.0;
+    final List<MandiPriceCache> rows =
+        await _servicesRepo.listCachedMandiPrices(query: commodity);
+    if (rows.isEmpty) {
+      return ToolResult(
+        toolName: name,
+        success: true,
+        data: const <String, Object?>{'count': 0},
+        message: 'No cached mandi records to compare yet.',
+      );
+    }
+    final List<MandiPriceCache> sorted = List<MandiPriceCache>.from(rows)
+      ..sort((MandiPriceCache a, MandiPriceCache b) =>
+          b.modalPricePaise.compareTo(a.modalPricePaise));
+    final MandiPriceCache top = sorted.first;
+    final double netTopInr = (top.modalPricePaise / 100.0) - transportInr;
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'top_market': top.marketName,
+        'commodity': top.commodity,
+        'modal_inr': top.modalPricePaise / 100.0,
+        'estimated_net_after_transport_inr': netTopInr,
+        'unit': top.unitName,
+      },
+      message:
+          'Highest reported modal price for ${top.commodity} is at ${top.marketName} (INR ${(top.modalPricePaise / 100.0).toStringAsFixed(0)}/${top.unitName}). Factor transport and mandi fees before choosing.',
+    );
+  }
+}
+
+class _GetPriceHistoryTool implements AgentTool {
+  const _GetPriceHistoryTool(this._servicesRepo);
+  final SqliteServicesRepository _servicesRepo;
+
+  @override
+  String get name => 'get_price_history';
+  @override
+  String get description =>
+      'Returns cached historical AGMARKNET records and verified percentage change.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String commodity = (args['commodity'] as String?)?.trim() ?? '';
+    if (commodity.isEmpty) {
+      return ToolResult(
+        toolName: name,
+        success: false,
+        errorMessage: 'Commodity name is required for price history.',
+      );
+    }
+    final List<MandiPriceCache> hist =
+        await _servicesRepo.listHistoricalMandiPrices(
+      commodity: commodity,
+      marketName: args['market'] as String?,
+    );
+    final double? changePct = hist.isEmpty
+        ? null
+        : _servicesRepo.computeMandiPriceChangePct(hist.first, hist);
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'count': hist.length,
+        'verified_change_pct': changePct,
+      },
+      message: hist.isEmpty
+          ? 'No historical records cached for $commodity yet.'
+          : 'Loaded ${hist.length} historical record(s) for $commodity${changePct != null ? ' (change: ${changePct.toStringAsFixed(1)}%)' : ' (no comparable prior record)'}.',
+    );
+  }
+}
+
+class _GetRelevantMarketsTool implements AgentTool {
+  const _GetRelevantMarketsTool(this._servicesRepo, this._farmRepo);
+  final SqliteServicesRepository _servicesRepo;
+  final FarmRepository _farmRepo;
+
+  @override
+  String get name => 'get_relevant_markets';
+  @override
+  String get description =>
+      'Lists markets matching the farmer\'s state/district from cached AGMARKNET data.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final List<Farm> farms = await _farmRepo.listByOwner(ownerId);
+    final String? state = farms.isNotEmpty ? farms.first.state : null;
+    final List<MandiPriceCache> rows =
+        await _servicesRepo.listCachedMandiPrices(query: state);
+    final List<String> markets =
+        rows.map((MandiPriceCache r) => r.marketName).toSet().toList();
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{'markets': markets},
+      message: markets.isEmpty
+          ? 'No regional markets cached yet.'
+          : 'Relevant markets: ${markets.take(6).join(', ')}.',
+    );
+  }
+}
+
+class _CreatePriceAlertTool implements AgentTool {
+  const _CreatePriceAlertTool(this._servicesRepo);
+  final SqliteServicesRepository _servicesRepo;
+
+  @override
+  String get name => 'create_price_alert';
+  @override
+  String get description =>
+      'Creates a daily AGMARKNET target-price alert for the farmer.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.consequential;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String commodity = (args['commodity'] as String?)?.trim() ?? '';
+    if (commodity.isEmpty) {
+      return ToolResult(
+        toolName: name,
+        success: false,
+        errorMessage: 'Commodity is required to create a price alert.',
+      );
+    }
+    final double? targetInr = (args['target_price_inr'] as num?)?.toDouble();
+    final MandiPriceAlert alert = await _servicesRepo.createMandiPriceAlert(
+      MandiPriceAlert(
+        ownerId: ownerId,
+        commodity: commodity,
+        marketName: (args['market'] as String?)?.trim(),
+        targetPricePaise: targetInr == null ? null : (targetInr * 100).round(),
+      ),
+    );
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{'alert_id': alert.id, 'commodity': commodity},
+      message:
+          'Created daily AGMARKNET price alert for $commodity${targetInr != null ? ' at INR ${targetInr.toStringAsFixed(0)}/quintal' : ''}.',
+    );
+  }
+}
+
+class _SearchFarmingVideosTool implements AgentTool {
+  const _SearchFarmingVideosTool(this._ytService);
+  final YoutubeVideoService _ytService;
+
+  @override
+  String get name => 'search_farming_videos';
+  @override
+  String get description =>
+      'Searches YouTube Data API v3 metadata for credible agricultural learning videos.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String query = (args['query'] ?? args['topic'] ?? 'crop farming').toString();
+    final String lang = (args['language'] ?? 'en').toString();
+    final YoutubeSearchResult res = await _ytService.searchVideos(
+      query: query,
+      languageCode: lang,
+    );
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'requires_api_key': res.requiresApiKey,
+        'from_cache': res.fromCache,
+        'is_catalogue_search': res.isCatalogueSearch,
+        'fallback_search_url': res.fallbackSearchUrl,
+        'metadata_only': true,
+        'videos': res.videos.take(4).map((YoutubeVideoItem v) => <String, Object?>{
+              'title': v.title,
+              'channel': v.channelName,
+              'url': v.videoUrl,
+              'published_at': v.publishedAt,
+            }).toList(),
+      },
+      message: res.videos.isEmpty
+          ? 'No matching catalogue videos; direct YouTube search link: ${res.fallbackSearchUrl ?? ''}'
+          : 'Found ${res.videos.length} official agricultural video(s) from ${res.isCatalogueSearch ? 'RSS catalogue' : 'YouTube API'} (metadata only, videos were not watched).',
+    );
+  }
+}
+
+class _RecommendLearningContentTool implements AgentTool {
+  const _RecommendLearningContentTool(
+    this._ytService,
+    this._cropRepo,
+    this._taskRepo,
+  );
+  final YoutubeVideoService _ytService;
+  final CropRepository _cropRepo;
+  final TaskRepository _taskRepo;
+
+  @override
+  String get name => 'recommend_learning_content';
+  @override
+  String get description =>
+      'Recommends agricultural learning videos based on active crops and tasks.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final List<CropRecord> crops = await _cropRepo.listByOwner(ownerId);
+    final List<FarmingTask> tasks = await _taskRepo.listByOwner(ownerId);
+    final YoutubeSearchResult res = await _ytService.recommendForFarmer(
+      activeCrops: crops.map((CropRecord c) => c.cropName).toList(),
+      activeTasks: tasks.map((FarmingTask t) => t.title).toList(),
+      languageCode: (args['language'] ?? 'en').toString(),
+    );
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'requires_api_key': res.requiresApiKey,
+        'from_cache': res.fromCache,
+        'is_catalogue_search': res.isCatalogueSearch,
+        'fallback_search_url': res.fallbackSearchUrl,
+        'metadata_only': true,
+        'videos': res.videos.take(3).map((YoutubeVideoItem v) => <String, Object?>{
+              'title': v.title,
+              'channel': v.channelName,
+              'url': v.videoUrl,
+            }).toList(),
+      },
+      message: res.videos.isEmpty
+          ? 'No cached videos matched; YouTube search link: ${res.fallbackSearchUrl ?? ''}'
+          : 'Recommended ${res.videos.length} learning video(s) for your farm (metadata only).',
+    );
+  }
+}
+
+class _FindAvailableWorkersTool implements AgentTool {
+  const _FindAvailableWorkersTool(this._marketplaceRepo);
+  final SqliteMarketplaceRepository _marketplaceRepo;
+
+  @override
+  String get name => 'find_available_workers';
+  @override
+  String get description =>
+      'Finds available farm workers from SQLite worker_profiles by skill or location.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String skill = (args['skill'] ?? args['query'] ?? '').toString().trim().toLowerCase();
+    final Database db = await _marketplaceRepo.databaseService.database;
+    final List<Map<String, Object?>> rows = await db.rawQuery('''
+      SELECT wp.user_id, wp.skills, wp.experience_years, wp.expected_daily_wage_paise,
+             wp.preferred_location, wp.is_available, u.full_name, u.district, u.state
+      FROM ${DbTables.workerProfiles} wp
+      INNER JOIN ${DbTables.users} u ON u.id = wp.user_id
+      WHERE wp.is_deleted = 0 AND wp.is_available = 1
+      ORDER BY wp.updated_at DESC
+    ''');
+    final List<Map<String, Object?>> filtered = rows.where((Map<String, Object?> r) {
+      if (skill.isEmpty) return true;
+      final String hay = '${r['skills'] ?? ''} ${r['preferred_location'] ?? ''} ${r['district'] ?? ''}'.toLowerCase();
+      return hay.contains(skill);
+    }).toList();
+
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'count': filtered.length,
+        'workers': filtered.take(5).map((Map<String, Object?> w) => <String, Object?>{
+              'worker_user_id': w['user_id'],
+              'name': w['full_name'],
+              'skills': w['skills'],
+              'location': w['preferred_location'] ?? w['district'],
+              'daily_wage_inr': ((w['expected_daily_wage_paise'] as int?) ?? 0) / 100.0,
+            }).toList(),
+      },
+      message: filtered.isEmpty
+          ? 'No available farm workers found matching your criteria locally.'
+          : 'Found ${filtered.length} available farm worker(s).',
+    );
+  }
+}
+
+class _HireFarmWorkerTool implements AgentTool {
+  const _HireFarmWorkerTool(this._marketplaceRepo);
+  final SqliteMarketplaceRepository _marketplaceRepo;
+
+  @override
+  String get name => 'hire_farm_worker';
+  @override
+  String get description =>
+      'Submits a worker hiring request (requires explicit user confirmation).';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.consequential;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String workerUserId = (args['worker_user_id'] ?? '').toString().trim();
+    if (workerUserId.isEmpty) {
+      return ToolResult(
+        toolName: name,
+        success: false,
+        errorMessage: 'worker_user_id is required to hire a worker.',
+      );
+    }
+    final MarketplaceRequest req = await _marketplaceRepo.createMarketplaceRequest(
+      MarketplaceRequest(
+        ownerId: ownerId,
+        requesterId: ownerId,
+        listingId: workerUserId,
+        listingType: 'worker_hiring',
+      ),
+    );
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{'request_id': req.id, 'worker_user_id': workerUserId},
+      message: 'Worker hiring request submitted.',
+    );
+  }
+}
+
+class _MatchBuyersForProduceTool implements AgentTool {
+  const _MatchBuyersForProduceTool(this._marketplaceRepo, this._cropRepo);
+  final SqliteMarketplaceRepository _marketplaceRepo;
+  final CropRepository _cropRepo;
+
+  @override
+  String get name => 'match_buyers_for_produce';
+  @override
+  String get description =>
+      'Matches farmer crops or produce against open buyer requirements.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    String? commodity = (args['commodity'] as String?)?.trim();
+    if (commodity == null || commodity.isEmpty) {
+      final List<CropRecord> crops = await _cropRepo.listByOwner(ownerId);
+      if (crops.isNotEmpty) commodity = crops.first.cropName;
+    }
+    final List<BuyerRequirement> allReqs =
+        await _marketplaceRepo.listOpenBuyerRequirements();
+    final List<BuyerRequirement> reqs = commodity == null || commodity.isEmpty
+        ? allReqs
+        : allReqs
+            .where(
+              (BuyerRequirement b) => b.commodityName
+                  .toLowerCase()
+                  .contains(commodity!.toLowerCase()),
+            )
+            .toList();
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'commodity': commodity,
+        'count': reqs.length,
+        'buyers': reqs.take(5).map((BuyerRequirement b) => <String, Object?>{
+              'requirement_id': b.id,
+              'buyer_owner_id': b.ownerId,
+              'commodity': b.commodityName,
+              'quantity_kg': b.quantityKg,
+              'location': b.locationName,
+            }).toList(),
+      },
+      message: reqs.isEmpty
+          ? 'No open buyer requirements matched${commodity != null ? ' for $commodity' : ''}.'
+          : 'Matched ${reqs.length} open buyer requirement(s)${commodity != null ? ' for $commodity' : ''}.',
+    );
+  }
+}
+
+class _CheckEquipmentAvailabilityTool implements AgentTool {
+  const _CheckEquipmentAvailabilityTool(this._marketplaceRepo);
+  final SqliteMarketplaceRepository _marketplaceRepo;
+
+  @override
+  String get name => 'check_equipment_availability';
+  @override
+  String get description =>
+      'Checks available agricultural equipment rentals by category or location.';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.readOnly;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String query = (args['category'] ?? args['query'] ?? '').toString().trim();
+    final List<EquipmentListing> allItems =
+        await _marketplaceRepo.listEquipmentListings(ownerId: ownerId);
+    final String lowerQ = query.toLowerCase();
+    final List<EquipmentListing> items = allItems
+        .where(
+          (EquipmentListing e) =>
+              e.isAvailable &&
+              (lowerQ.isEmpty ||
+                  e.equipmentName.toLowerCase().contains(lowerQ) ||
+                  e.category.toLowerCase().contains(lowerQ) ||
+                  (e.locationName ?? '').toLowerCase().contains(lowerQ)),
+        )
+        .toList();
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{
+        'count': items.length,
+        'equipment': items.take(5).map((EquipmentListing e) => <String, Object?>{
+              'id': e.id,
+              'name': e.equipmentName,
+              'category': e.category,
+              'location': e.locationName,
+              'rate_per_hour_inr': e.hourlyRatePaise / 100.0,
+            }).toList(),
+      },
+      message: items.isEmpty
+          ? 'No available equipment rentals matched locally.'
+          : 'Found ${items.length} available equipment rental(s).',
+    );
+  }
+}
+
+class _SendMarketplaceInquiryTool implements AgentTool {
+  const _SendMarketplaceInquiryTool(this._marketplaceRepo);
+  final SqliteMarketplaceRepository _marketplaceRepo;
+
+  @override
+  String get name => 'send_marketplace_inquiry';
+  @override
+  String get description =>
+      'Sends a buyer, equipment, or cold-storage inquiry (requires explicit user confirmation).';
+  @override
+  ToolRiskLevel get riskLevel => ToolRiskLevel.consequential;
+
+  @override
+  Future<ToolResult> execute({
+    required String ownerId,
+    required Map<String, Object?> args,
+  }) async {
+    final String listingId = (args['listing_id'] ?? '').toString().trim();
+    final String targetOwnerId = (args['target_owner_id'] ?? '').toString().trim();
+    if (listingId.isEmpty || targetOwnerId.isEmpty) {
+      return ToolResult(
+        toolName: name,
+        success: false,
+        errorMessage: 'listing_id and target_owner_id are required.',
+      );
+    }
+    final MarketplaceRequest req = await _marketplaceRepo.createMarketplaceRequest(
+      MarketplaceRequest(
+        ownerId: ownerId,
+        requesterId: ownerId,
+        listingId: listingId,
+        listingType: (args['listing_type'] ?? 'marketplace_inquiry').toString(),
+      ),
+    );
+    return ToolResult(
+      toolName: name,
+      success: true,
+      data: <String, Object?>{'request_id': req.id},
+      message: 'Marketplace inquiry sent.',
     );
   }
 }
