@@ -167,6 +167,13 @@ class SqliteMarketplaceRepository extends SqliteBaseRepository
     return listing;
   }
 
+  Future<EquipmentListing> updateEquipmentListing(
+    EquipmentListing listing,
+  ) async {
+    await updateWithSync(table: DbTables.equipmentListings, entity: listing);
+    return listing;
+  }
+
   Future<List<EquipmentListing>> listEquipmentListings({
     required String ownerId,
     String? category,

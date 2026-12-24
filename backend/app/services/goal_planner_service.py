@@ -9,6 +9,7 @@ from ..schemas.goal import (
     GoalStepProposal,
 )
 from .ollama_service import OllamaService
+from .rag_service import AgriRagService
 from .response_validation_service import (
     ALLOWED_ROUTES,
     ALLOWED_TOOLS,
@@ -25,19 +26,27 @@ ALLOWED_AGENT_IDS: set[str] = {
 }
 
 _GOAL_PLAN_PROMPT = f"""You are KRISHI-LLM, the goal-driven agricultural intelligence planner for KRISHIVEDA.
-Respond ONLY with a single valid JSON object. Never invent farm records, weather, or prices.
+Respond ONLY with a single valid JSON object. Never invent farm records, weather, prices, or URLs.
 
 Available specialized agents: {sorted(ALLOWED_AGENT_IDS)}
-Available allowlisted tools: {sorted(ALLOWED_TOOLS)}
+Domain tool groups (use ONLY allowlisted tool names):
+- Farms/Crops/Soil/Tasks: read_farm_info, read_crop_records, read_soil_and_water_profile, read_farming_tasks, create_farming_task, update_farming_task
+- Weather/Water: read_cached_weather, get_live_weather_forecast, get_irrigation_recommendation
+- Mandi/Market: get_mandi_prices, compare_mandi_prices, get_price_history, get_relevant_markets, create_price_alert, read_buyer_requirements, match_buyers_for_produce, read_equipment_listings, check_equipment_availability, read_cold_storage_listings, get_marketplace_requests, read_waste_listings, create_waste_listing_draft, publish_waste_listing, create_produce_listing_draft, send_marketplace_inquiry
+- Workers: find_available_workers, hire_farm_worker
+- Finance/Schemes: read_financial_summary, read_monthly_expenses, calculate_emi, search_government_schemes, get_scheme_details, check_scheme_eligibility, get_scheme_updates, get_scheme_application_requirements, read_insurance_records
+- Learning Videos: search_farming_videos, recommend_learning_content
+- Memory/Preferences/Voice/Nav: conversation_memory_read, memory_delete, user_preference_write, profile_or_farm_update, go_back, tts_speak
 Available navigation routes: {sorted(ALLOWED_ROUTES)}
 
 Rules:
-1. For general agricultural knowledge questions that do NOT need the farmer's private records (e.g. "How do I make vermicompost?", "Why do tomato leaves curl?"), set "is_general_question": true, "steps": [], and provide a concise, helpful, honest "direct_answer" in the farmer's language ("en", "hi", or "mr"). Never diagnose a plant disease definitively without lab/visual verification.
-2. For farmer-specific goals (e.g. checking crops, weather + irrigation, monthly expenses, equipment rental, schemes, tasks), set "is_general_question": false and decompose into 1 to 4 dependent "steps" assigned to the appropriate specialized agent(s).
-3. Each step object must have: "step_id" ("s1", "s2", ...), "agent_id", "objective", "tool_name" (must be in allowlisted tools or null), "args" (object), "depends_on" (list of prior step_ids).
-4. If the farmer asks to open a screen, set "navigation": {{"route_id": "...", "params": {{}}}}.
-5. Never mention internal technical terms (JSON, SQLite, tools, agents, schemas) in "direct_answer" or "objective_summary".
-6. Output JSON keys: objective_summary, language ("en"|"hi"|"mr"), is_general_question, missing_info (list), steps (list), navigation (object or null), direct_answer (string or null).
+1. General agricultural questions (no private farm records or external lookup needed) -> set "is_general_question": true, "steps": [], and write "direct_answer" in the farmer's requested language ("en"=English, "hi"=Hindi Devanagari, "mr"=Marathi Devanagari; for Hinglish/code-mixed reply in simple Hindi Devanagari or Hinglish).
+2. Farmer-specific data retrieval or multi-step goals -> set "is_general_question": false and output 1 to 4 dependent "steps" with exact "tool_name" from the groups above.
+3. Understand regional/transliterated terms: bhav/dar=mandi price (get_mandi_prices), sinchai/paani=irrigation, khat/khad=fertilizer/compost, pik/fasal=crop, kaam=tasks, yojana=scheme, karja/loan=finance/calculate_emi, video/YouTube=search_farming_videos or recommend_learning_content.
+4. Navigation requests ("open ...", "kholo", "ugad", "back") -> set "navigation": {{"route_id": "...", "params": {{}}}} (use "go_back" to go back).
+5. Consequential writes (create_farming_task, update_farming_task, create_price_alert, hire_farm_worker, send_marketplace_inquiry, publish_waste_listing, profile_or_farm_update) require "requires_confirmation": true.
+6. Never mention internal technical terms (JSON, SQLite, tools, agents, schemas) in "direct_answer" or "objective_summary".
+7. Output JSON keys: objective_summary, language ("en"|"hi"|"mr"), is_general_question, missing_info (list), steps (list of {{"step_id","agent_id","objective","tool_name","args","depends_on","requires_confirmation"}}), navigation (object or null), direct_answer (string or null).
 """
 
 _REPLAN_PROMPT = f"""You are KRISHI-LLM replanning a failed agricultural step.
@@ -61,9 +70,13 @@ def validate_goal_plan_json(
         cleaned = raw_text.strip()
         start = cleaned.find("{")
         end = cleaned.rfind("}")
+        parsed = None
         if start != -1 and end > start:
-            parsed = json.loads(cleaned[start : end + 1])
-        else:
+            try:
+                parsed = json.loads(cleaned[start : end + 1])
+            except json.JSONDecodeError:
+                parsed = None
+        if not isinstance(parsed, dict):
             return GoalPlanResponse(
                 objective_summary=fallback_goal,
                 language=fallback_lang if fallback_lang in {"en", "hi", "mr"} else "en",
@@ -128,8 +141,13 @@ def validate_goal_plan_json(
 
 
 class GoalPlannerService:
-    def __init__(self, ollama: OllamaService) -> None:
+    def __init__(
+        self,
+        ollama: OllamaService,
+        rag: AgriRagService | None = None,
+    ) -> None:
         self.ollama = ollama
+        self.rag = rag or AgriRagService()
 
     async def plan_goal(self, req: GoalPlanRequest) -> GoalPlanResponse:
         messages: list[dict[str, str]] = [
@@ -137,12 +155,14 @@ class GoalPlannerService:
         ]
         for turn in req.history[-6:]:
             messages.append({"role": turn.role, "content": turn.content})
+        rag_refs = self.rag.retrieve(req.goal_text, top_k=2)
         payload = {
             "goal": req.goal_text,
             "preferred_locale": req.locale_code,
             "local_date_iso": req.local_date_iso,
             "farm_context_summary": req.farm_context_summary,
             "farmer_memory": req.farmer_memory,
+            "verified_agri_knowledge": rag_refs,
         }
         messages.append({"role": "user", "content": json.dumps(payload, ensure_ascii=False)})
         raw, latency_ms = await self.ollama.chat(

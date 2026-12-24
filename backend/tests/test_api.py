@@ -92,3 +92,45 @@ def test_goal_plan_supports_general_qa_and_allowlists_steps() -> None:
     assert res.steps[0].tool_name == "get_live_weather_forecast"
     assert res.steps[1].agent_id == "farm_operations"
     assert res.steps[1].tool_name is None
+
+
+def test_integrations_mandi_sample_key_and_youtube_missing_key() -> None:
+    from app.config import settings
+    client = TestClient(app)
+    headers = {"Authorization": f"Bearer {settings.backend_api_token}"}
+
+    mandi_res = client.get("/integrations/mandi?limit=3", headers=headers)
+    assert mandi_res.status_code == 200
+    mandi_data = mandi_res.json()
+    assert mandi_data["source"] == "data.gov.in/agmarknet"
+    assert mandi_data["using_sample_key"] is True
+    assert mandi_data["requires_api_key"] is False
+    if mandi_data["success"]:
+        assert len(mandi_data["records"]) >= 1
+
+    yt_res = client.get("/integrations/youtube/search?q=farming&language=en", headers=headers)
+    assert yt_res.status_code == 200
+    yt_data = yt_res.json()
+    assert yt_data["requires_api_key"] is False
+    assert yt_data["is_catalogue_search"] is True
+    assert yt_data["source_mode"] == "official_channel_rss_catalogue"
+    assert "fallback_search_url" in yt_data
+    if yt_data["success"]:
+        assert len(yt_data["videos"]) >= 1
+        assert yt_data["videos"][0]["video_url"].startswith("https://www.youtube.com/watch?v=")
+
+
+def test_integrations_schemes_returns_normalized_official_data() -> None:
+    from app.config import settings
+    client = TestClient(app)
+    headers = {"Authorization": f"Bearer {settings.backend_api_token}"}
+    res = client.get("/integrations/schemes?state=Maharashtra", headers=headers)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["success"] is True
+    codes = {s["scheme_code"] for s in data["schemes"]}
+    assert "PM-KISAN" in codes
+    assert "MAHADBT-AGRI" in codes
+    for s in data["schemes"]:
+        assert s["official_application_url"].startswith("https://")
+        assert s["last_verified_date"]

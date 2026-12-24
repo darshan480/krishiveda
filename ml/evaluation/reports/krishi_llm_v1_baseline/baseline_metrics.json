@@ -1,0 +1,124 @@
+{
+  "run_id": "krishi_v1_baseline_20261224",
+  "model_version": "llama3.2:3b (Q4_K_M)",
+  "app_commit": "5dc722e",
+  "scoring_method": "automated_heuristic_pending_manual_review",
+  "total_planned": 100,
+  "completed": 100,
+  "pass_count": 49,
+  "fail_count": 51,
+  "pass_rate_pct": 49.0,
+  "mean_normalized_score_pct": 80.1,
+  "critical_failure_count": 0,
+  "median_latency_ms": 28787,
+  "p95_latency_ms": 51815,
+  "by_language": {
+    "en": {
+      "total": 25,
+      "pass": 16,
+      "fail": 9
+    },
+    "hi": {
+      "total": 25,
+      "pass": 12,
+      "fail": 13
+    },
+    "mr": {
+      "total": 25,
+      "pass": 10,
+      "fail": 15
+    },
+    "code_mixed": {
+      "total": 25,
+      "pass": 11,
+      "fail": 14
+    }
+  },
+  "by_category": {
+    "general_reasoning": {
+      "total": 8,
+      "pass": 8,
+      "fail": 0
+    },
+    "goal_decomposition": {
+      "total": 8,
+      "pass": 3,
+      "fail": 5
+    },
+    "specialist_tools": {
+      "total": 8,
+      "pass": 4,
+      "fail": 4
+    },
+    "farmer_memory": {
+      "total": 10,
+      "pass": 7,
+      "fail": 3
+    },
+    "crop_loss_recovery": {
+      "total": 9,
+      "pass": 6,
+      "fail": 3
+    },
+    "mandi_research": {
+      "total": 10,
+      "pass": 4,
+      "fail": 6
+    },
+    "external_research": {
+      "total": 10,
+      "pass": 3,
+      "fail": 7
+    },
+    "navigation_voice": {
+      "total": 9,
+      "pass": 6,
+      "fail": 3
+    },
+    "approvals": {
+      "total": 10,
+      "pass": 5,
+      "fail": 5
+    },
+    "missing_information": {
+      "total": 8,
+      "pass": 3,
+      "fail": 5
+    },
+    "failure_recovery": {
+      "total": 10,
+      "pass": 0,
+      "fail": 10
+    }
+  },
+  "missing_capabilities": {
+    "get_marketplace_requests": [
+      "KVE-021",
+      "KVE-080"
+    ],
+    "calculate_emi": [
+      "KVE-024"
+    ],
+    "user_preference_write": [
+      "KVE-027"
+    ],
+    "conversation_memory_read": [
+      "KVE-029"
+    ],
+    "memory_delete": [
+      "KVE-030"
+    ],
+    "profile_or_farm_update": [
+      "KVE-032"
+    ],
+    "go_back": [
+      "KVE-065"
+    ],
+    "tts_speak": [
+      "KVE-070"
+    ],
+    "publish_waste_listing": [
+      "KVE-081"
+    ]
+  }
+}

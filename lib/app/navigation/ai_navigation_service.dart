@@ -29,6 +29,8 @@ abstract final class AiNavigationService {
     'marketplace',
     'finance_loans',
     'knowledge_hub',
+    'mandi_prices',
+    'go_back',
   };
 
   static bool isAllowed(String routeId) => allowlistedRoutes.contains(routeId);
@@ -46,6 +48,10 @@ abstract final class AiNavigationService {
     Map<String, Object?> params = const <String, Object?>{},
   }) async {
     if (!isAllowed(routeId)) return false;
+
+    if (routeId == 'go_back') {
+      return Navigator.of(context).maybePop();
+    }
 
     Widget? destination;
     switch (routeId) {
@@ -87,6 +93,14 @@ abstract final class AiNavigationService {
           destination = SchemesAndInsuranceScreen(
             servicesRepository: servicesRepository,
             dashboardController: dashboardController,
+            initialSchemeCode: params['scheme_code'] as String?,
+          );
+        }
+      case 'mandi_prices':
+        if (servicesRepository != null) {
+          destination = MandiAndKnowledgeScreen(
+            servicesRepository: servicesRepository,
+            initialCommodity: params['commodity'] as String?,
           );
         }
       case 'marketplace':

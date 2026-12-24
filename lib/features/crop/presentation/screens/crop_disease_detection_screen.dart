@@ -257,7 +257,9 @@ class _CropDiseaseDetectionScreenState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            'Top Prediction: ${_result!.topPrediction!.cropName} — ${_result!.topPrediction!.conditionName}',
+                            _result!.isUncertain
+                                ? 'Uncertain / Unsupported Image'
+                                : 'Top Prediction: ${_result!.topPrediction!.cropName} — ${_result!.topPrediction!.conditionName}',
                             style: Theme.of(context)
                                 .textTheme
                                 .titleMedium
@@ -268,7 +270,13 @@ class _CropDiseaseDetectionScreenState
                             'Confidence: ${(_result!.topPrediction!.confidence * 100).toStringAsFixed(1)}% • '
                             'Latency: ${_result!.latencyMs} ms • Model: ${_result!.modelVersion}',
                           ),
-                          if (_result!.isLowConfidence) ...<Widget>[
+                          if (_result!.isUncertain) ...<Widget>[
+                            const SizedBox(height: 8),
+                            const Text(
+                              'UNSUPPORTED OR UNCLEAR IMAGE: Confidence is too low for a reliable diagnosis. Please capture a clear, close-up leaf photo of a supported crop.',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ] else if (_result!.isLowConfidence) ...<Widget>[
                             const SizedBox(height: 8),
                             const Text(
                               'LOW CONFIDENCE WARNING: Retake a clearer, well-lit close-up photo of a single leaf against a plain background.',
@@ -296,8 +304,9 @@ class _CropDiseaseDetectionScreenState
                             runSpacing: 8,
                             children: <Widget>[
                               FilledButton.tonalIcon(
-                                onPressed:
-                                    _savingHistory ? null : _saveToCropHistory,
+                                onPressed: _savingHistory || _result!.isUncertain
+                                    ? null
+                                    : _saveToCropHistory,
                                 icon: const Icon(Icons.save_outlined),
                                 label: const Text('Save to History'),
                               ),

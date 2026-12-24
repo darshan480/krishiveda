@@ -1,11 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../../../core/services/youtube_video_service.dart';
 import '../../../../core/theme/design_tokens.dart';
+import '../../../../data/models/service_models.dart';
+import '../../../../data/repositories/sqlite_services_repository.dart';
 
 /// Centralized Knowledge Hub under More separating educational content from
 /// operational modules across 6 approved categories.
 class KnowledgeHubScreen extends StatefulWidget {
-  const KnowledgeHubScreen({super.key});
+  const KnowledgeHubScreen({
+    super.key,
+    this.servicesRepository,
+    this.youtubeService,
+    this.initialQuery,
+    this.languageCode = 'en',
+  });
+
+  final SqliteServicesRepository? servicesRepository;
+  final YoutubeVideoService? youtubeService;
+  final String? initialQuery;
+  final String languageCode;
 
   @override
   State<KnowledgeHubScreen> createState() => _KnowledgeHubScreenState();
@@ -105,8 +120,41 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
     ),
   ];
 
+  late final YoutubeVideoService _youtubeService;
   String _selectedCategory = 'All';
   String _query = '';
+  List<YoutubeVideoItem> _videos = <YoutubeVideoItem>[];
+  bool _loadingVideos = false;
+  String? _videoStatus;
+  String? _fallbackSearchUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _youtubeService = widget.youtubeService ??
+        YoutubeVideoService(servicesRepository: widget.servicesRepository);
+    if (widget.initialQuery != null && widget.initialQuery!.trim().isNotEmpty) {
+      _query = widget.initialQuery!.trim();
+      _selectedCategory = 'Farming Videos';
+      _searchVideos(_query);
+    }
+  }
+
+  Future<void> _searchVideos(String q) async {
+    final String topic = q.trim().isEmpty ? 'sustainable crop farming' : q.trim();
+    setState(() => _loadingVideos = true);
+    final YoutubeSearchResult res = await _youtubeService.searchVideos(
+      query: topic,
+      languageCode: widget.languageCode,
+    );
+    if (!mounted) return;
+    setState(() {
+      _videos = res.videos;
+      _videoStatus = res.message;
+      _fallbackSearchUrl = res.fallbackSearchUrl;
+      _loadingVideos = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -121,18 +169,40 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
           a.category.toLowerCase().contains(q);
     }).toList();
 
+    final bool showVideosSection =
+        _selectedCategory == 'Farming Videos' || _videos.isNotEmpty;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Knowledge Hub')),
+      appBar: AppBar(
+        title: const Text('Knowledge Hub'),
+        actions: <Widget>[
+          IconButton(
+            tooltip: 'Search Farming Videos',
+            onPressed: _loadingVideos ? null : () => _searchVideos(_query),
+            icon: const Icon(Icons.ondemand_video_rounded),
+          ),
+        ],
+      ),
       body: Column(
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: TextField(
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Search crops, techniques, schemes, waste guides...',
-                prefixIcon: Icon(Icons.search_rounded),
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: IconButton(
+                  tooltip: 'Search YouTube Farming Videos',
+                  icon: const Icon(Icons.video_library_outlined),
+                  onPressed: () => _searchVideos(_query),
+                ),
               ),
               onChanged: (String v) => setState(() => _query = v),
+              onSubmitted: (String v) {
+                if (_selectedCategory == 'Farming Videos') {
+                  _searchVideos(v);
+                }
+              },
             ),
           ),
           SizedBox(
@@ -147,11 +217,125 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                 return ChoiceChip(
                   label: Text(cat),
                   selected: _selectedCategory == cat,
-                  onSelected: (_) => setState(() => _selectedCategory = cat),
+                  onSelected: (_) {
+                    setState(() => _selectedCategory = cat);
+                    if (cat == 'Farming Videos' && _videos.isEmpty) {
+                      _searchVideos(_query);
+                    }
+                  },
                 );
               },
             ),
           ),
+          if (showVideosSection) ...<Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Row(
+                children: <Widget>[
+                  const Icon(Icons.play_circle_outline, size: 18, color: AppColors.primaryGreen),
+                  const SizedBox(width: 6),
+                  const Expanded(
+                    child: Text(
+                      'YouTube Agricultural Videos (Metadata)',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                  ),
+                  if (_loadingVideos)
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                ],
+              ),
+            ),
+            if (_videoStatus != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                child: Text(
+                  _videoStatus!,
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.secondaryText),
+                ),
+              ),
+            if (_fallbackSearchUrl != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ActionChip(
+                    avatar: const Icon(Icons.open_in_new, size: 15),
+                    label: const Text('Copy Direct YouTube Search Link'),
+                    onPressed: () async {
+                      await Clipboard.setData(
+                        ClipboardData(text: _fallbackSearchUrl!),
+                      );
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Search link copied: $_fallbackSearchUrl')),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            if (_videos.isNotEmpty)
+              SizedBox(
+                height: 116,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  itemCount: _videos.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (BuildContext ctx, int idx) {
+                    final YoutubeVideoItem v = _videos[idx];
+                    return SizedBox(
+                      width: 240,
+                      child: Card(
+                        child: InkWell(
+                          onTap: () async {
+                            await Clipboard.setData(ClipboardData(text: v.videoUrl));
+                            if (!ctx.mounted) return;
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'YouTube URL copied (${v.channelName}): ${v.videoUrl}',
+                                ),
+                              ),
+                            );
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  v.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  '${v.channelName}${v.isCredibleInstitution ? ' • Verified Agri' : ''}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.primaryGreen,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
           const SizedBox(height: 8),
           Expanded(
             child: filtered.isEmpty

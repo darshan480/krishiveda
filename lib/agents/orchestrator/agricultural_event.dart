@@ -15,7 +15,9 @@ enum AgriculturalEventType {
   rainfallRisk('rainfall_risk'),
   harvestApproaching('harvest_approaching'),
   agriculturalWasteRecorded('agricultural_waste_recorded'),
-  loanRepaymentApproaching('loan_repayment_approaching');
+  loanRepaymentApproaching('loan_repayment_approaching'),
+  marketPriceOpportunity('market_price_opportunity'),
+  schemeDeadlineApproaching('scheme_deadline_approaching');
 
   const AgriculturalEventType(this.id);
   final String id;
@@ -94,7 +96,10 @@ class AgriculturalEventProcessor {
           AgentDomain.marketAndTrade,
         ];
       case AgriculturalEventType.loanRepaymentApproaching:
+      case AgriculturalEventType.schemeDeadlineApproaching:
         return const <AgentDomain>[AgentDomain.financeAndRisk];
+      case AgriculturalEventType.marketPriceOpportunity:
+        return const <AgentDomain>[AgentDomain.marketAndTrade];
     }
   }
 }

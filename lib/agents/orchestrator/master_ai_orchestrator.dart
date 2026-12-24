@@ -118,6 +118,41 @@ class MasterAiOrchestrator {
         await intentRouter.classify(requestText);
 
     if (intentResult.isUnknown) {
+      final DigitalFarmContextBundle offlineBundle =
+          await farmContextService.buildContext(
+        userId: userId,
+        activeRoleId: activeRoleId,
+        isOffline: isOffline,
+        farmId: farmId,
+        localeCode: localeCode,
+      );
+      final String? greetingOrFaq = _buildLocalizedOfflineFallback(
+        requestText: requestText,
+        localeCode: localeCode,
+        bundle: offlineBundle,
+        llamaUnavailable: !isOffline && llamaGateway != null,
+      );
+      if (greetingOrFaq != null) {
+        final ExecutionPlan fallbackPlan = ExecutionPlan(
+          userId: userId,
+          farmId: offlineBundle.agentContext.farmContext?.farmId ?? farmId,
+          requestText: requestText,
+          intentResult: intentResult,
+          selectedAgents: const <AgentDomain>[],
+          steps: <ExecutionStep>[],
+          status: ExecutionStatus.completed,
+          completedAt: DateTime.now().toUtc(),
+        );
+        return OrchestrationResponse(
+          plan: fallbackPlan,
+          summary: greetingOrFaq,
+          agentResults: const <AgentResult>[],
+          conflictNotes: const <ConflictResolutionNote>[],
+          missingDataFields: offlineBundle.missingDataFields,
+          isOfflineGenerated: true,
+        );
+      }
+
       final ExecutionPlan emptyPlan = ExecutionPlan(
         userId: userId,
         farmId: farmId,
@@ -607,6 +642,8 @@ class MasterAiOrchestrator {
     required String? farmId,
     required String localeCode,
   }) async {
+    await memory.hydrateFromRepository(userId, historyService.activityRepository);
+
     final DigitalFarmContextBundle bundle = await farmContextService.buildContext(
       userId: userId,
       activeRoleId: activeRoleId,
@@ -619,6 +656,8 @@ class MasterAiOrchestrator {
     final Map<String, Object?> contextSummary = <String, Object?>{
       'farm_name': bundle.agentContext.farmContext?.farmName,
       'farm_location': bundle.agentContext.farmContext?.locationName,
+      'soil_type': bundle.agentContext.farmContext?.soilType,
+      'water_source': bundle.agentContext.farmContext?.primaryWaterSource,
       'active_crops': bundle.activeCrops
           .map(
             (CropRecord c) => <String, Object?>{
@@ -653,12 +692,16 @@ class MasterAiOrchestrator {
       switch (agentId) {
         case 'crop_intelligence':
           return AgentDomain.cropIntelligence;
+        case 'weather_water':
         case 'weather_and_water':
           return AgentDomain.weatherAndWater;
+        case 'market_trade':
         case 'market_and_trade':
           return AgentDomain.marketAndTrade;
+        case 'finance_risk':
         case 'finance_and_risk':
           return AgentDomain.financeAndRisk;
+        case 'resource_sustainability':
         case 'resource_and_sustainability':
           return AgentDomain.resourceAndSustainability;
         case 'farm_operations':
@@ -742,8 +785,9 @@ class MasterAiOrchestrator {
       );
     }
 
-    // 3. Multi-step dependent goal execution with bounded 1x replanning on failure
+    // 3. Multi-step dependent goal execution with dynamic agent delegation & bounded 1x replanning
     final List<Map<String, Object?>> toolOutputs = <Map<String, Object?>>[];
+    final List<AgentResult> agentResults = <AgentResult>[];
     final Set<String> completedStepIds = <String>{};
     AgentRecommendation? recommendation;
     AgentAction? pendingAction;
@@ -753,46 +797,77 @@ class MasterAiOrchestrator {
     List<GoalStepProposal> queue = List<GoalStepProposal>.from(goalPlan.steps);
     int safetyCounter = 0;
 
-    while (queue.isNotEmpty && safetyCounter < 6) {
+    while (queue.isNotEmpty && safetyCounter < 8) {
       safetyCounter++;
       final int readyIdx = queue.indexWhere(
         (GoalStepProposal s) =>
             s.dependsOn.every((String dep) => completedStepIds.contains(dep)),
       );
-      final GoalStepProposal step =
-          readyIdx == -1 ? queue.removeAt(0) : queue.removeAt(readyIdx);
+      if (readyIdx == -1) {
+        // Remaining steps have unmet/failed dependencies; stop safely instead of running out-of-order.
+        break;
+      }
+      final GoalStepProposal step = queue.removeAt(readyIdx);
 
+      // Dynamic delegation to specialized agent when step is reasoning/analysis (toolName == null).
       if (step.toolName == null || step.toolName!.isEmpty) {
+        final AgentDomain domain = domainFromAgentId(step.agentId);
+        final KrishivedaAgent? specialized =
+            agentRegistry.getByDomain(domain)?.implementation;
+        if (specialized != null) {
+          final AgentResult agentRes = await specialized.evaluate(bundle.agentContext);
+          agentResults.add(agentRes);
+          toolOutputs.add(<String, Object?>{
+            'step_id': step.stepId,
+            'agent_id': step.agentId,
+            'tool_name': 'agent_reasoning:${domain.name}',
+            'success': true,
+            'message': agentRes.summary,
+            'data': <String, Object?>{
+              'contributing_factors': agentRes.contributingFactors,
+              'confidence_score': agentRes.confidenceScore,
+            },
+          });
+        }
         completedStepIds.add(step.stepId);
         continue;
       }
 
-      if (step.requiresConfirmation || step.toolName == 'create_farming_task') {
-        final String dueIso = (step.args['due_date_iso'] as String?) ??
-            DateTime.now().add(const Duration(days: 1)).toUtc().toIso8601String();
-        final String taskTitle =
-            (step.args['title'] as String?) ?? 'Inspect crops';
+      final AgentTool? registeredTool = toolExecutor.registry.find(step.toolName!);
+      final bool isConsequential = step.requiresConfirmation ||
+          (registeredTool != null &&
+              registeredTool.riskLevel == ToolRiskLevel.consequential);
+
+      if (isConsequential) {
+        final String actionTitle =
+            (step.args['title'] as String?) ?? step.objective;
+        final Map<String, Object?> actionPayload = <String, Object?>{
+          'farmId': resolvedFarmId,
+          ...step.args,
+          if (step.toolName == 'create_farming_task' &&
+              !step.args.containsKey('dueAt'))
+            'dueAt': (step.args['due_date_iso'] as String?) ??
+                DateTime.now().add(const Duration(days: 1)).toUtc().toIso8601String(),
+          if (step.toolName == 'create_farming_task' &&
+              !step.args.containsKey('title'))
+            'title': actionTitle,
+        };
         recommendation = AgentRecommendation(
           ownerId: userId,
           agentId: step.agentId,
           triggerType: 'voice_goal',
           farmId: resolvedFarmId,
-          title: 'Proposed Task: $taskTitle',
-          recommendation: 'Create farming task "$taskTitle" for $dueIso.',
-          decisionSummary: 'User confirmation required before saving task.',
+          title: 'Confirmation Required: $actionTitle',
+          recommendation: step.objective,
+          decisionSummary:
+              'User confirmation required before executing ${step.toolName}.',
         );
         pendingAction = AgentAction(
           ownerId: userId,
           recommendationId: recommendation.id,
           agentId: step.agentId,
           actionType: step.toolName!,
-          payloadJson: jsonEncode(<String, Object?>{
-            'farmId': resolvedFarmId,
-            'title': taskTitle,
-            'dueAt': dueIso,
-            'category': 'crop_inspection',
-            'priority': 'medium',
-          }),
+          payloadJson: jsonEncode(actionPayload),
           requiresUserApproval: true,
           actionStatus: 'awaiting_approval',
         );
@@ -823,21 +898,28 @@ class MasterAiOrchestrator {
         }
       }
 
-      completedStepIds.add(step.stepId);
+      if (res.success) {
+        completedStepIds.add(step.stepId);
+      }
       toolOutputs.add(<String, Object?>{
         'step_id': step.stepId,
         'agent_id': step.agentId,
         'tool_name': res.toolName,
         'success': res.success,
-        'message': res.message,
+        'message': res.message ?? res.errorMessage,
         'data': res.data,
       });
     }
 
+    final List<ConflictResolutionNote> conflicts = conflictResolver.resolve(
+      agentResults: agentResults,
+      contextBundle: bundle,
+    );
+
     final String reply;
     if (pendingAction != null) {
       reply =
-          'I prepared your farming task reminder. Please confirm below to save it.';
+          'I prepared "${recommendation?.title ?? pendingAction.actionType}". Please confirm to proceed.';
     } else if (toolOutputs.isEmpty && goalPlan.directAnswer != null) {
       reply = goalPlan.directAnswer!;
     } else {
@@ -886,8 +968,8 @@ class MasterAiOrchestrator {
     return OrchestrationResponse(
       plan: plan,
       summary: reply,
-      agentResults: const <AgentResult>[],
-      conflictNotes: const <ConflictResolutionNote>[],
+      agentResults: agentResults,
+      conflictNotes: conflicts,
       missingDataFields: <String>{
         ...bundle.missingDataFields,
         ...goalPlan.missingInfo,
@@ -898,5 +980,55 @@ class MasterAiOrchestrator {
       activity: activity,
       usedLlama: true,
     );
+  }
+
+  String? _buildLocalizedOfflineFallback({
+    required String requestText,
+    required String localeCode,
+    required DigitalFarmContextBundle bundle,
+    required bool llamaUnavailable,
+  }) {
+    final String q = requestText.trim().toLowerCase();
+    final bool isGreeting = RegExp(
+      r'^(hi|hello|hey|namaste|namaskar|good\s+(morning|afternoon|evening)|hlo|kaise\s+ho|kasa\s+ahes|नमस्ते|नमस्कार|हॅलो|हेलो)\b',
+    ).hasMatch(q) || q.contains('who are you') || q.contains('what can you do') || q.contains('help');
+
+    final String farmName = bundle.agentContext.farmContext?.farmName ?? '';
+    final String cropNames =
+        bundle.activeCrops.map((CropRecord c) => c.cropName).take(3).join(', ');
+    final String contextNote = cropNames.isNotEmpty
+        ? ' ($farmName: $cropNames)'
+        : (farmName.isNotEmpty ? ' ($farmName)' : '');
+
+    final String modePrefix = llamaUnavailable
+        ? (localeCode == 'hi'
+            ? '[ऑफ़लाइन/स्थानीय सहायक — Llama सर्वर अनुपलब्ध] '
+            : localeCode == 'mr'
+                ? '[ऑफलाइन/स्थानिक सहाय्यक — Llama सर्व्हर उपलब्ध नाही] '
+                : '[Local Fallback — Llama AI server unreachable] ')
+        : (localeCode == 'hi'
+            ? '[ऑफ़लाइन सहायक] '
+            : localeCode == 'mr'
+                ? '[ऑफलाइन सहाय्यक] '
+                : '[Offline Assistant] ');
+
+    if (isGreeting) {
+      if (localeCode == 'hi') {
+        return '$modePrefixनमस्ते! मैं कृषी AI हूँ$contextNote। आप मुझसे अपनी फसल, सिंचाई, मौसम, मंडी भाव, फसल रोग या कृषि अपशिष्ट से कमाई के बारे में पूछ सकते हैं।';
+      }
+      if (localeCode == 'mr') {
+        return '$modePrefixनमस्कार! मी कृषी AI आहे$contextNote. तुम्ही मला तुमची पिके, सिंचन, हवामान, बाजारभाव, पीक रोग किंवा कृषी कचऱ्यापासून उत्पन्न याबद्दल विचारू शकता.';
+      }
+      return '${modePrefix}Hello! I am KRISHI AI$contextNote. Ask me about your crops, irrigation, weather, mandi prices, crop disease, or turning farm waste into value.';
+    }
+
+    // Basic FAQ fallback when Llama is unreachable so farmers get honest guidance.
+    if (localeCode == 'hi') {
+      return '$modePrefixमैं अभी केवल स्थानीय कृषि नियमों से उत्तर दे सकता हूँ$contextNote। कृपया फसल, सिंचाई, मौसम, मंडी भाव, सरकारी योजना, या खर्च के बारे में स्पष्ट पूछें।';
+    }
+    if (localeCode == 'mr') {
+      return '$modePrefixसध्या मी फक्त स्थानिक कृषी नियमांमधून मदत करू शकतो$contextNote. कृपया पिके, सिंचन, हवामान, बाजारभाव, योजना किंवा खर्चाबद्दल स्पष्ट विचारा.';
+    }
+    return '${modePrefix}I could not reach the Llama AI server$contextNote. Offline, I can still help with your farm tasks, crop records, irrigation checks, expenses, or waste listings—try asking specifically about one of those.';
   }
 }

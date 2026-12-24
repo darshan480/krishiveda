@@ -135,6 +135,8 @@ class _KrishiAiTabState extends State<KrishiAiTab> {
   Future<void> _send([String? preset]) async {
     final String query = (preset ?? _inputController.text).trim();
     if (query.isEmpty || _sending) return;
+    _voice.setLanguageCode(widget.profileController.state.locale.languageCode);
+    _voice.setOfflineMode(widget.authController.state.isOfflineSession);
     if (preset == null) _inputController.clear();
 
     setState(() {

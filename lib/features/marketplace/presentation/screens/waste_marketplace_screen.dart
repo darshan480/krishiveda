@@ -314,16 +314,23 @@ class _WasteMarketplaceScreenState extends State<WasteMarketplaceScreen> {
                       child: DropdownButtonFormField<String>(
                         initialValue: _categoryFilter,
                         isDense: true,
+                        isExpanded: true,
                         decoration: const InputDecoration(labelText: 'Category'),
                         items: <DropdownMenuItem<String>>[
                           const DropdownMenuItem<String>(
                             value: 'all',
-                            child: Text('All Categories'),
+                            child: Text(
+                              'All Categories',
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                           ..._categories.map(
                             (String c) => DropdownMenuItem<String>(
                               value: c,
-                              child: Text(c.replaceAll('_', ' ')),
+                              child: Text(
+                                c.replaceAll('_', ' '),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
                         ],
@@ -340,6 +347,7 @@ class _WasteMarketplaceScreenState extends State<WasteMarketplaceScreen> {
                       child: DropdownButtonFormField<String>(
                         initialValue: _statusFilter,
                         isDense: true,
+                        isExpanded: true,
                         decoration: const InputDecoration(labelText: 'Status'),
                         items: const <String>[
                           'all',
@@ -351,7 +359,10 @@ class _WasteMarketplaceScreenState extends State<WasteMarketplaceScreen> {
                             .map(
                               (String s) => DropdownMenuItem<String>(
                                 value: s,
-                                child: Text(s.replaceAll('_', ' ')),
+                                child: Text(
+                                  s.replaceAll('_', ' '),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             )
                             .toList(),

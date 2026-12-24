@@ -1,0 +1,32 @@
+[
+  {
+    "id": "rag_crop_loss_recovery",
+    "topic": "crop loss recovery waste to wealth insurance",
+    "source": "ICAR-IISS & PMFBY Guidelines",
+    "content": "When crops suffer hail, flood, or pest damage: (1) Report crop loss within 72 hours on PMFBY (pmfby.gov.in) or Krishi Rakshak helpline 14447 for claim assessment. (2) Segregate diseased or chemically contaminated residue from healthy biomass. (3) Healthy spoiled produce or crop residue can be diverted to Waste-to-Wealth composting, biogas feedstock, or silage instead of burning."
+  },
+  {
+    "id": "rag_vermicompost",
+    "topic": "vermicompost organic fertilizer composting",
+    "source": "ICAR Organic Farming Package",
+    "content": "To prepare vermicompost, mix partially decomposed agricultural residue and cow dung in a shaded pit or bed (about 1m wide, 0.6m deep), introduce Eisenia fetida (red wiggler) earthworms, maintain 45-55% moisture and 20-30 C temperature, and harvest nutrient-rich castings in 45-60 days."
+  },
+  {
+    "id": "rag_drip_irrigation",
+    "topic": "drip irrigation water conservation moisture rainfall",
+    "source": "National Mission on Micro Irrigation",
+    "content": "Pause irrigation when rainfall >= 10 mm is forecasted or topsoil moisture is >= 65%. Irrigate during early morning or evening hours to minimize evaporation loss, and apply organic mulching around vegetable crops like tomato and onion."
+  },
+  {
+    "id": "rag_mandi_pricing",
+    "topic": "mandi prices agmarknet selling transport cost",
+    "source": "AGMARKNET / Directorate of Marketing & Inspection",
+    "content": "AGMARKNET modal price reflects the most frequent wholesale auction rate per quintal for a specific variety and grade on a reporting date. Always deduct transport, loading, and mandi commission costs before comparing distant markets, as reported modal prices are not guaranteed farm-gate prices."
+  },
+  {
+    "id": "rag_schemes_maharashtra",
+    "topic": "pm kisan pmfby mahadbt kcc schemes subsidy",
+    "source": "Ministry of Agriculture & Maharashtra Agriculture Dept",
+    "content": "PM-KISAN provides INR 6,000/year in three installments via Aadhaar-seeded DBT. MahaDBT (mahadbt.maharashtra.gov.in) provides subsidies for drip/sprinkler irrigation and farm machinery in Maharashtra using 7/12 and 8A land extracts. Official portal verification is mandatory."
+  }
+]

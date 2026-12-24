@@ -246,8 +246,15 @@ class _EquipmentAndStorageScreenState extends State<EquipmentAndStorageScreen> {
                               subtitle: Text(
                                 '₹${(e.hourlyRatePaise / 100.0).toStringAsFixed(0)}/hr • ${e.locationName ?? 'Location unset'}',
                               ),
-                              trailing: Chip(
+                              trailing: ActionChip(
                                 label: Text(e.isAvailable ? 'Available' : 'Booked'),
+                                onPressed: () async {
+                                  await widget.marketplaceRepository
+                                      .updateEquipmentListing(
+                                    e.copyWith(isAvailable: !e.isAvailable),
+                                  );
+                                  await _load();
+                                },
                               ),
                             ),
                           ),

@@ -407,26 +407,44 @@ class KrishiVoiceController extends ChangeNotifier {
       await stopListening();
     }
 
-    final String localeId = VoiceLocales.forLanguageCode(_languageCode);
-    final bool langAvailable = await _tts.isLanguageAvailable(localeId);
-    if (!langAvailable) {
-      _statusMessage =
-          'Local TTS voice for $localeId is not installed on this device. Download the voice pack in Android TTS settings or switch language.';
-      _robotState = KrishiRobotState.warning;
-      notifyListeners();
-      return;
-    }
+    String effectiveLocale = VoiceLocales.forLanguageCode(_languageCode);
+    try {
+      bool langAvailable = await _tts.isLanguageAvailable(effectiveLocale);
+      if (!langAvailable && _languageCode == 'mr') {
+        if (await _tts.isLanguageAvailable('hi-IN')) {
+          effectiveLocale = 'hi-IN';
+          langAvailable = true;
+        }
+      }
+      if (!langAvailable && await _tts.isLanguageAvailable('en-IN')) {
+        effectiveLocale = 'en-IN';
+        langAvailable = true;
+      }
+      if (!langAvailable && await _tts.isLanguageAvailable('en-US')) {
+        effectiveLocale = 'en-US';
+        langAvailable = true;
+      }
 
-    _lastSpokenText = clean;
-    _statusMessage = null;
-    await _tts.setLanguage(localeId);
-    await _tts.setSpeechRate(_speechRate);
-    _isSpeaking = true;
-    _isSpeechPaused = false;
-    _mouthShape = KrishiMouthShape.slightlyOpen;
-    _robotState = KrishiRobotState.speaking;
-    notifyListeners();
-    await _tts.speak(clean);
+      _lastSpokenText = clean;
+      _statusMessage = null;
+      if (langAvailable) {
+        await _tts.setLanguage(effectiveLocale);
+      }
+      await _tts.setSpeechRate(_speechRate);
+      _isSpeaking = true;
+      _isSpeechPaused = false;
+      _mouthShape = KrishiMouthShape.slightlyOpen;
+      _robotState = KrishiRobotState.speaking;
+      notifyListeners();
+      await _tts.speak(clean);
+    } catch (error) {
+      _isSpeaking = false;
+      _isSpeechPaused = false;
+      _mouthShape = KrishiMouthShape.closed;
+      _statusMessage = 'TTS unavailable ($error). Text response is ready.';
+      _robotState = _isOffline ? KrishiRobotState.offline : KrishiRobotState.idle;
+      notifyListeners();
+    }
   }
 
   Future<void> replayLast() async {
